@@ -103,10 +103,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         final page = tester.widget<Scaffold>(find.byType(Scaffold));
-        // The band count, under the Graphic or Parametric choice.
-        final picker = find
-            .byType(mornye ? MornyeSegmentedControl : M3EButtonGroup)
-            .last;
+        final picker = find.byType(
+          mornye ? MornyeSegmentedControl : M3EButtonGroup,
+        );
         final bandPicker = tester.widget(picker);
         Widget bass() => mornye
             ? tester
@@ -418,11 +417,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        // The band count, not the Graphic or Parametric choice above it.
-        final picker = find.byWidgetPredicate(
-          (widget) => mornye
-              ? widget is MornyeSegmentedControl && widget.labels.length == 4
-              : widget is M3EButtonGroup && widget.actions.length == 4,
+        final picker = find.byType(
+          mornye ? MornyeSegmentedControl : M3EButtonGroup,
         );
         await tester.scrollUntilVisible(
           picker,

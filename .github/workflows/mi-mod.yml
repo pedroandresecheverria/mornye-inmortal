@@ -26,6 +26,16 @@ jobs:
         working-directory: rust_backend
         run: rustup show
 
+      - name: Cache de Rust para futuras compilaciones
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust_backend/target
+          key: cargo-android-${{ hashFiles('rust_backend/Cargo.lock') }}
+
       - name: Instalar libclang para Rust
         run: |
           sudo apt-get update

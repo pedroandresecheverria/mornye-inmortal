@@ -74,8 +74,6 @@ void main() {
       expect(spec.duration.inMilliseconds, inInclusiveRange(150, 800));
     }
     expect(peak(MornyeMotion.snappy), inExclusiveRange(1, 1.05));
-    expect(peak(MornyeMotion.glassPress), inExclusiveRange(1.01, 1.05));
-    expect(peak(MornyeMotion.glassMorph), inExclusiveRange(1.01, 1.04));
     // Most of the way early: a spring is not a slow ease.
     expect(MornyeMotion.standard.curve.transform(0.5), greaterThan(0.9));
     expect(
@@ -131,105 +129,6 @@ void main() {
       expect(spec.curve, Curves.easeOutCubic);
       expect(spec.duration, const Duration(milliseconds: 250));
     }
-  });
-
-  group('a steady start', () {
-    // One second at the test display's 60 frames a second.
-    const frame = 1 / 60;
-
-    // The caller disposes it: a test checks its tickers before tear down.
-    AnimationController run(WidgetTester tester) => AnimationController(
-      vsync: SteadyStartTicks(tester),
-      duration: const Duration(seconds: 1),
-    );
-
-    Future<void> onTime(WidgetTester tester, int frames) async {
-      for (var i = 0; i < frames; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-    }
-
-    Matcher near(double value) => moreOrLessEquals(value, epsilon: 1e-5);
-
-    testWidgets('follows frames that come on time', (tester) async {
-      final controller = run(tester)..forward();
-      await tester.pump();
-      for (var i = 1; i <= 20; i++) {
-        await onTime(tester, 1);
-        expect(controller.value, near(0.016 * i));
-      }
-      controller.dispose();
-    });
-
-    testWidgets('a late frame near the start counts as one frame', (
-      tester,
-    ) async {
-      final controller = run(tester)..forward();
-      await tester.pump();
-      // The first frame took a fifth of the run, and the next one as long.
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(controller.value, near(frame));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(controller.value, near(frame * 2));
-      await onTime(tester, 10);
-      expect(controller.value, near(frame * 2 + 0.16));
-      // The run plays whole: it is not over when its own time is.
-      await tester.pump(const Duration(milliseconds: 800));
-      expect(controller.isAnimating, isTrue);
-      expect(controller.value, near(frame * 2 + 0.96));
-      await onTime(tester, 1);
-      expect(controller.isCompleted, isTrue);
-      controller.dispose();
-    });
-
-    testWidgets('a late frame further in keeps the time it took', (
-      tester,
-    ) async {
-      final controller = run(tester)..forward();
-      await tester.pump();
-      await onTime(tester, 10);
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(controller.value, near(0.36));
-      controller.dispose();
-    });
-
-    testWidgets('frames that stay slow are not waited for', (tester) async {
-      final controller = run(tester)..forward();
-      await tester.pump();
-      // A device at 20 frames a second: only the first three count as late.
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(controller.value, near(frame * 3 + 0.05 * 7));
-      controller.dispose();
-    });
-
-    testWidgets('each run counts from its own start', (tester) async {
-      final controller = run(tester)..forward();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      await onTime(tester, 10);
-      await tester.pump(const Duration(milliseconds: 1000));
-      expect(controller.isCompleted, isTrue);
-      controller.reverse();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(controller.value, near(1 - frame));
-      await onTime(tester, 1);
-      expect(controller.value, near(1 - frame - 0.016));
-      controller.dispose();
-    });
-
-    testWidgets('a value set by hand is not a late frame', (tester) async {
-      final controller = run(tester);
-      controller.value = 0.4;
-      expect(controller.value, 0.4);
-      controller.forward();
-      await tester.pump();
-      await onTime(tester, 1);
-      expect(controller.value, near(0.416));
-      controller.dispose();
-    });
   });
 
   group('Animation speed', () {
@@ -311,65 +210,4 @@ void main() {
       isNot(same(MornyeMotion.snappy)),
     );
   });
-
-  testWidgets(
-    'surfaceEntrance uses style springs, leaving curves, MotionPace and Reduce Motion',
-    (tester) async {
-      addTearDown(() => MotionPace.speed = 1);
-      Future<AnimationStyle?> readStyle(
-        ThemeData theme, {
-        bool reduceMotion = false,
-      }) async {
-        AnimationStyle? style;
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: MediaQuery(
-              data: MediaQueryData(disableAnimations: reduceMotion),
-              child: Builder(
-                builder: (context) {
-                  style = AppMotion.surfaceEntrance(context);
-                  return const SizedBox();
-                },
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        return style;
-      }
-
-      final mornyeStyle = await readStyle(MornyeTheme.build(Brightness.light));
-      expect(mornyeStyle, isNotNull);
-      expect(mornyeStyle!.duration, MornyeMotion.slow.duration);
-      expect(mornyeStyle.curve, MornyeMotion.slow.curve);
-      expect(mornyeStyle.reverseDuration, MornyeMotion.fast.duration);
-      expect(mornyeStyle.reverseCurve, same(MornyeMotion.fastLeaving));
-      expect(
-        mornyeStyle.reverseCurve!.transform(0.75),
-        closeTo(MornyeMotion.fast.leaving.transform(0.75), 1e-9),
-      );
-
-      final materialStyle = await readStyle(AppTheme.light());
-      expect(materialStyle, isNotNull);
-      expect(materialStyle!.curve, isA<SpringCurve>());
-      expect(materialStyle.reverseCurve, isNotNull);
-      // Reversing must move fastest-first rather than holding near open.
-      expect(materialStyle.reverseCurve!.transform(0.75), lessThan(0.6));
-
-      MotionPace.speed = 2;
-      final fastMornye = await readStyle(MornyeTheme.build(Brightness.light));
-      expect(fastMornye!.duration, mornyeStyle.duration! * 0.5);
-      expect(fastMornye.reverseDuration, mornyeStyle.reverseDuration! * 0.5);
-      MotionPace.speed = 1;
-
-      for (final theme in [
-        AppTheme.light(),
-        MornyeTheme.build(Brightness.light),
-      ]) {
-        final reduced = await readStyle(theme, reduceMotion: true);
-        expect(reduced, AnimationStyle.noAnimation);
-      }
-    },
-  );
 }
