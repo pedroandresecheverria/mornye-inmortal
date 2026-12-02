@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:mornye/services/cover_cache_manager.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -2068,7 +2071,9 @@ class _AccordDynamicBlendBackgroundState
     _loadingUri = uri;
     _stopImageStream();
 
-    final provider = coverImageProvider(uri, cacheWidth: 64);
+    final ImageProvider? provider = (uri.startsWith('http://') || uri.startsWith('https://'))
+        ? CachedNetworkImageProvider(uri, cacheManager: CoverCacheManager.instance, maxWidth: 64, maxHeight: 64)
+        : (uri.startsWith('content://') ? coverImageProvider(uri, cacheWidth: 64) : ResizeImage(FileImage(File(uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri)), width: 64, height: 64));
     if (provider == null) return;
 
     final gen = ++_bakeGeneration;

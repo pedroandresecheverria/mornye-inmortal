@@ -935,7 +935,19 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
                   widget.artistName.trim().toLowerCase()
               ? track.artistName
               : null;
-          return MornyeAppleTrackRow(
+          return MornyeAppleTrackSwipe(
+            enabled: !isSelectionMode,
+            onQueue: (_) async {
+              final q = libraryItemQueueSwipe(ref, UnifiedLibraryItem.fromLocalLibrary(track));
+              if (q != null) await q.enqueue(playNext: true);
+            },
+            onAddToPlaylist: () => showAddTracksToPlaylistSheet(
+              Navigator.of(context, rootNavigator: true).context,
+              ref,
+              [asTrack],
+            ),
+            onMore: () => _openMetadata(track),
+            child: MornyeAppleTrackRow(
             isLastTrack:
                 _sortedTracksCache.isNotEmpty &&
                 identical(track, _sortedTracksCache.last),
@@ -961,6 +973,7 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
                 ? null
                 : () => enterSelectionMode(track.id),
             onMore: () => _openMetadata(track),
+            ),
           );
         }
         return AlbumTrackTile(

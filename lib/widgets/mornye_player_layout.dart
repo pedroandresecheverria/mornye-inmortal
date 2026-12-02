@@ -364,8 +364,11 @@ class MornyePlayerLayout extends ConsumerWidget {
 
         if (landscape) {
           return RepaintBoundary(
-            child: MornyeLandscapePlayer(
-              page: page,
+            child: AnimatedBuilder(
+              animation: metadata,
+              builder: (context, _) => MornyeLandscapePlayer(
+                page: page,
+                hasLyrics: metadata.loading || !metadata.lyrics.isEmpty,
               isPlaying: ref.watch(playbackPlayingProvider),
               autoHideLyricsControls: ref.watch(
                 settingsProvider.select(
@@ -387,6 +390,7 @@ class MornyePlayerLayout extends ConsumerWidget {
               queue: MornyePlayerQueue(colorScheme: colorScheme),
               controls: controls(),
               volume: showVolume ? const PlayerVolumeControl() : null,
+              ),
             ),
           );
         }

@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mornye/services/cover_cache_manager.dart';
+import 'package:mornye/theme/mornye_theme.dart';
 
 typedef _AlbumPal = ({Color top, Color bot, Color vibrant, bool light});
 final Map<String, _AlbumPal> _palCache = {};
@@ -189,12 +190,10 @@ Future<_AlbumPal> _sampleCoverPalette(
             ),
           )
         : const HSLColor.fromAHSL(1, 0, 0, 0);
-    final isCoolOrMintPastel =
-        bgH.hue >= 85 &&
-        bgH.hue <= 255 &&
-        bgH.saturation >= 0.07 &&
-        bgH.saturation < 0.48;
-    if (allowLight && lightShare > 0.44 && isCoolOrMintPastel) {
+    final domH = wSum > 0 ? HSLColor.fromColor(Color.from(alpha: 1, red: cR / wSum, green: cG / wSum, blue: cB / wSum)) : const HSLColor.fromAHSL(1, 0, 0, 0);
+    final hasVibrant = colorShare >= 0.30 && domH.saturation >= 0.32;
+    final isCoolOrMintPastel = !hasVibrant && bgH.hue >= 85 && bgH.hue <= 255 && bgH.saturation >= 0.07 && bgH.saturation < 0.22;
+    if (allowLight && lightShare > 0.54 && isCoolOrMintPastel) {
       final sat = (bgH.saturation * 1.38).clamp(0.24, 0.48);
       final tl = bgH.lightness.clamp(0.75, 0.84);
       final topC = bgH.withSaturation(sat).withLightness(tl).toColor();
@@ -241,67 +240,41 @@ Future<_AlbumPal> _sampleCoverPalette(
   return _palCache[cacheKey] = res;
 }
 
-_AlbumPal _darkPalette(
-  double fR,
-  double fG,
-  double fB,
-  double aR,
-  double aG,
-  double aB,
-  double avgLum,
-  double colorShare,
-  bool allowLight,
-  double darkRatio,
-) {
-  final famH = HSLColor.fromColor(
-    Color.from(alpha: 1, red: fR, green: fG, blue: fB),
-  );
-  final blend = famH.saturation > 0.45 ? 0.84 : 0.70;
-  final r = fR * blend + aR * (1 - blend),
-      g = fG * blend + aG * (1 - blend),
-      b = fB * blend + aB * (1 - blend);
-  var h = HSLColor.fromColor(Color.from(alpha: 1, red: r, green: g, blue: b));
-  if (h.hue >= 195 && h.hue <= 232 && h.saturation > 0.30) {
-    h = h.withHue((h.hue + 12.0).clamp(216.0, 232.0));
+_AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, double aB, double avgLum, double colorShare, bool allowLight, double darkRatio) {
+  final famH = HSLColor.fromColor(Color.from(alpha: 1, red: fR, green: fG, blue: fB));
+  final blend = famH.saturation > 0.38 ? 0.88 : 0.74;
+  var h = HSLColor.fromColor(Color.from(alpha: 1, red: fR * blend + aR * (1 - blend), green: fG * blend + aG * (1 - blend), blue: fB * blend + aB * (1 - blend)));
+  final isTeal = h.hue >= 166 && h.hue < 196;
+  if (h.hue >= 196 && h.hue <= 232 && h.saturation > 0.25) {
+    h = h.withHue((h.hue + 11.0).clamp(210.0, 224.0));
   }
-  final isGreen = h.hue >= 85 && h.hue <= 172;
-  final isRedFamily = h.hue <= 38 || h.hue >= 330;
-  final isElectric = famH.saturation >= 0.48 && colorShare >= 0.35;
-  final sat = colorShare < 0.28
-      ? (h.saturation * 1.0).clamp(0.10, 0.28)
+  final isGreen = h.hue >= 85 && h.hue < 166;
+  final isOceanBlue = h.hue >= 196 && h.hue <= 242;
+  final isRed = h.hue <= 38 || h.hue >= 330;
+  final isVivid = famH.saturation >= 0.38 && colorShare >= 0.28;
+  final sat = colorShare < 0.22
+      ? (h.saturation * 1.05).clamp(0.12, 0.30)
       : isGreen
-      ? (h.saturation * 1.05).clamp(0.28, allowLight ? 0.62 : 0.68)
-      : isRedFamily
-      ? (h.saturation * 1.18).clamp(0.32, 0.56)
-      : (!isElectric
-            ? (h.saturation * 1.18).clamp(0.20, 0.36)
-            : (h.saturation * 1.32).clamp(0.48, 0.86));
-  final baseL = isRedFamily
-      ? (0.135 + avgLum * 0.04).clamp(0.13, 0.165)
+      ? (h.saturation * 1.32).clamp(0.56, allowLight ? 0.76 : 0.84)
+      : isTeal
+      ? (h.saturation * 1.26).clamp(0.52, allowLight ? 0.78 : 0.76)
+      : isOceanBlue
+      ? (h.saturation * 1.38).clamp(0.58, allowLight ? 0.74 : 0.78)
+      : isRed
+      ? (h.saturation * 1.22).clamp(0.38, 0.64)
+      : (isVivid ? (h.saturation * 1.34).clamp(0.50, 0.86) : (h.saturation * 1.24).clamp(0.28, 0.52));
+  final baseL = isRed
+      ? (allowLight ? 0.24 : (0.145 + avgLum * 0.04).clamp(0.14, 0.18))
       : isGreen
-      ? (allowLight
-            ? (0.25 + avgLum * 0.05).clamp(0.25, 0.29)
-            : (0.13 + avgLum * 0.03).clamp(0.13, 0.155))
-      : (!isElectric
-            ? (allowLight
-                  ? (0.22 + avgLum * 0.06).clamp(0.22, 0.27)
-                  : (0.125 + avgLum * 0.03).clamp(0.12, 0.155))
-            : (allowLight
-                  ? (0.29 + avgLum * 0.07).clamp(0.29, 0.34)
-                  : (0.20 + avgLum * 0.08).clamp(0.19, 0.25)));
+      ? (allowLight ? (0.26 + avgLum * 0.05).clamp(0.26, 0.30) : (0.16 + avgLum * 0.03).clamp(0.155, 0.185))
+      : isTeal
+      ? (allowLight ? (0.31 + avgLum * 0.06).clamp(0.31, 0.355) : (0.175 + avgLum * 0.04).clamp(0.165, 0.21))
+      : isOceanBlue
+      ? (allowLight ? (0.29 + avgLum * 0.06).clamp(0.29, 0.34) : (0.20 + avgLum * 0.04).clamp(0.195, 0.235))
+      : (isVivid ? (allowLight ? (0.29 + avgLum * 0.06).clamp(0.29, 0.34) : (0.19 + avgLum * 0.06).clamp(0.18, 0.24)) : (allowLight ? (0.23 + avgLum * 0.05).clamp(0.23, 0.28) : (0.14 + avgLum * 0.04).clamp(0.135, 0.175)));
   final topC = h.withSaturation(sat).withLightness(baseL).toColor();
-  final botC = h
-      .withSaturation((sat * 0.94).clamp(0.08, 0.84))
-      .withLightness((baseL * 0.78).clamp(0.08, 0.26))
-      .toColor();
-  final vib = Color.lerp(
-    h
-        .withSaturation((sat * 0.72).clamp(0.16, 0.64))
-        .withLightness(0.80)
-        .toColor(),
-    Colors.white,
-    0.46,
-  )!.withValues(alpha: 0.82);
+  final botC = h.withSaturation((sat * 0.96).clamp(0.10, 0.86)).withLightness((baseL * (allowLight ? 0.80 : 0.62)).clamp(0.08, 0.30)).toColor();
+  final vib = Color.lerp(h.withSaturation((sat * 0.72).clamp(0.18, 0.66)).withLightness(0.80).toColor(), Colors.white, 0.46)!.withValues(alpha: 0.82);
   return (top: topC, bot: botC, vibrant: vib, light: false);
 }
 
@@ -416,9 +389,10 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
       child: Theme(
         data: base.copyWith(
           brightness: br,
-          scaffoldBackgroundColor: Colors.transparent,
+          scaffoldBackgroundColor: _pal.top,
           colorScheme: scheme,
           textTheme: base.textTheme.apply(bodyColor: fg, displayColor: fg),
+          extensions: [for (final ext in base.extensions.values) if (ext is MornyeTheme) ext.copyWith(chromeSurface: _pal.top) else ext],
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(

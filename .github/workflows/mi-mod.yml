@@ -67,7 +67,7 @@ jobs:
 
       - name: Firmar APKs automaticamente
         run: |
-          keytool -genkey -v -keystore /tmp/mod.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mod -storepass mornye123 -keypass mornye123 -dname "CN=MornyeMod, O=Andy, C=BO"
+          if [ ! -f android/mod-fijo.jks ]; then keytool -genkey -v -keystore /tmp/mod.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mod -storepass mornye123 -keypass mornye123 -dname "CN=MornyeMod, O=Andy, C=BO"; else cp android/mod-fijo.jks /tmp/mod.jks; fi
           apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           apk_dir=build/app/outputs/flutter-apk
           for abi in arm64-v8a armeabi-v7a; do

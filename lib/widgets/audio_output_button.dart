@@ -28,12 +28,14 @@ class AudioOutputButton extends StatefulWidget {
     this.width = 48,
     this.onPickerChanged,
     this.output,
+    this.fadeAlpha = 1.0,
   });
   final Color? color;
   final Color? backgroundColor;
   final double width;
   final ValueChanged<bool>? onPickerChanged;
   final CastOutput? output;
+  final double fadeAlpha;
   @override
   State<AudioOutputButton> createState() => _AudioOutputButtonState();
 }
@@ -290,14 +292,11 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
     }
     final lbl = _output.connected ? _output.deviceName : _btName;
     final k = _output.connected ? _AppleRouteKind.speaker : _routeKind;
+    final fa = widget.fadeAlpha.clamp(0.0, 1.0);
+    if (fa <= 0.005) return const SizedBox(width: 48, height: 48);
     final lblStyle = TextStyle(
-      fontSize: 10.2,
-      fontWeight: FontWeight.w500,
-      letterSpacing: -0.1,
-      height: 1.0,
-      foreground: Paint()
-        ..blendMode = BlendMode.plus
-        ..color = const Color(0x92FFFFFF),
+      fontSize: 9.5, fontWeight: FontWeight.w500, letterSpacing: -0.1, height: 1.0,
+      foreground: Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, 0.57 * fa),
     );
     return Tooltip(
       message: context.l10n.nowPlayingAudioOutput,
@@ -305,31 +304,15 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
         behavior: HitTestBehavior.opaque,
         onTap: _showPicker,
         child: SizedBox(
-          width: lbl != null ? 140 : 48,
-          height: 44,
+          width: 48, height: 48,
           child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.center,
+            clipBehavior: Clip.none, alignment: Alignment.center,
             children: [
-              Positioned(
-                top: 9,
-                child: CustomPaint(
-                  size: const Size(25, 25),
-                  painter: _AppleAudioRoutePainter(kind: k),
-                ),
-              ),
+              CustomPaint(size: const Size(25, 25), painter: _AppleAudioRoutePainter(kind: k, fadeAlpha: fa)),
               if (lbl != null)
                 Positioned(
-                  top: 36,
-                  left: -18,
-                  right: -18,
-                  child: Text(
-                    lbl,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: lblStyle,
-                  ),
+                  bottom: -6, width: 112,
+                  child: Text(lbl, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: lblStyle),
                 ),
             ],
           ),
@@ -338,54 +321,33 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
     );
   }
 }
-
 class _AppleAudioRoutePainter extends CustomPainter {
-  const _AppleAudioRoutePainter({required this.kind});
+  const _AppleAudioRoutePainter({required this.kind, this.fadeAlpha = 1.0});
   final _AppleRouteKind kind;
+  final double fadeAlpha;
+
+  Path _tri(double s) {
+    final p0 = Offset(12.0 * s, 13.3 * s), p1 = Offset(17.4 * s, 20.5 * s), p2 = Offset(6.6 * s, 20.5 * s);
+    final r = 1.15 * s;
+    Offset lp(Offset x, Offset y) => x + (y - x) * (r / (y - x).distance);
+    return Path()
+      ..moveTo(lp(p0, p1).dx, lp(p0, p1).dy)
+      ..lineTo(lp(p1, p0).dx, lp(p1, p0).dy)..quadraticBezierTo(p1.dx, p1.dy, lp(p1, p2).dx, lp(p1, p2).dy)
+      ..lineTo(lp(p2, p1).dx, lp(p2, p1).dy)..quadraticBezierTo(p2.dx, p2.dy, lp(p2, p0).dx, lp(p2, p0).dy)
+      ..lineTo(lp(p0, p2).dx, lp(p0, p2).dy)..quadraticBezierTo(p0.dx, p0.dy, lp(p0, p1).dx, lp(p0, p1).dy)
+      ..close();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 24.0;
-    const fg = Color(0x98FFFFFF);
+    final fg = Color.fromRGBO(255, 255, 255, 0.596 * fadeAlpha.clamp(0.0, 1.0));
     if (kind == _AppleRouteKind.airplay) {
-      final arcP = Paint()
-        ..isAntiAlias = true
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.85 * s
-        ..strokeCap = StrokeCap.round
-        ..blendMode = BlendMode.plus
-        ..color = fg;
+      final arcP = Paint()..isAntiAlias = true..style = PaintingStyle.stroke..strokeWidth = 1.85 * s..strokeCap = StrokeCap.round..blendMode = BlendMode.plus..color = fg;
       for (final r in const [3.1, 6.0, 8.9]) {
-        canvas.drawArc(
-          Rect.fromCircle(center: Offset(12.0 * s, 10.6 * s), radius: r * s),
-          140.0 * math.pi / 180.0,
-          260.0 * math.pi / 180.0,
-          false,
-          arcP,
-        );
+        canvas.drawArc(Rect.fromCircle(center: Offset(12.0 * s, 10.6 * s), radius: r * s), 140.0 * math.pi / 180.0, 260.0 * math.pi / 180.0, false, arcP);
       }
-      final tri = Path()
-        ..moveTo(12.0 * s, 13.5 * s)
-        ..lineTo(17.1 * s, 20.3 * s)
-        ..lineTo(6.9 * s, 20.3 * s)
-        ..close();
-      canvas.drawPath(
-        tri,
-        Paint()
-          ..isAntiAlias = true
-          ..style = PaintingStyle.fill
-          ..blendMode = BlendMode.plus
-          ..color = fg,
-      );
-      canvas.drawPath(
-        tri,
-        Paint()
-          ..isAntiAlias = true
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5 * s
-          ..strokeJoin = StrokeJoin.round
-          ..blendMode = BlendMode.plus
-          ..color = fg,
-      );
+      canvas.drawPath(_tri(s), Paint()..isAntiAlias = true..style = PaintingStyle.fill..blendMode = BlendMode.plus..color = fg);
       return;
     }
     canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
@@ -505,7 +467,7 @@ class _AppleAudioRoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _AppleAudioRoutePainter old) => old.kind != kind;
+  bool shouldRepaint(covariant _AppleAudioRoutePainter old) => old.kind != kind || old.fadeAlpha != fadeAlpha;
 }
 
 class MornyeBottomCircleToggle extends StatelessWidget {
@@ -514,10 +476,12 @@ class MornyeBottomCircleToggle extends StatelessWidget {
     required this.isLyrics,
     required this.active,
     this.enabled = true,
+    this.fadeAlpha = 1.0,
     required this.tooltip,
     required this.onPressed,
   });
   final bool isLyrics, active, enabled;
+  final double fadeAlpha;
   final String tooltip;
   final VoidCallback onPressed;
   @override
@@ -525,7 +489,7 @@ class MornyeBottomCircleToggle extends StatelessWidget {
     message: tooltip,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onPressed,
+      onTap: enabled ? onPressed : null,
       child: SizedBox.square(
         dimension: 44,
         child: Center(
@@ -535,6 +499,7 @@ class MornyeBottomCircleToggle extends StatelessWidget {
               isLyrics: isLyrics,
               active: active,
               enabled: enabled,
+              fadeAlpha: fadeAlpha,
             ),
           ),
         ),
@@ -548,8 +513,10 @@ class _AccordRoundTogglePainter extends CustomPainter {
     required this.isLyrics,
     required this.active,
     this.enabled = true,
+    this.fadeAlpha = 1.0,
   });
   final bool isLyrics, active, enabled;
+  final double fadeAlpha;
 
   Path _bubble(double ox, double oy, double s) => Path()
     ..moveTo(ox + 6.4 * s, oy + 4.0 * s)
@@ -693,7 +660,7 @@ class _AccordRoundTogglePainter extends CustomPainter {
     const gSize = 26.8;
     const s = gSize / 24.0;
     final ox = (size.width - gSize) / 2, oy = (size.height - gSize) / 2;
-    final fg = enabled ? const Color(0x96FFFFFF) : const Color(0x42FFFFFF);
+    final fa = fadeAlpha.clamp(0.0, 1.0); if (fa <= 0.005) return; final fg = Color.fromRGBO(255, 255, 255, (enabled ? 0x96 / 255.0 : 0x36 / 255.0) * fa);
     if (!active) {
       if (isLyrics) {
         canvas.drawPath(
@@ -730,7 +697,7 @@ class _AccordRoundTogglePainter extends CustomPainter {
     canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
     final circleFill = Paint()
       ..isAntiAlias = true
-      ..color = const Color(0x66FFFFFF);
+      ..color = Color.fromRGBO(255, 255, 255, 0.40 * fa);
     canvas.drawCircle(
       Offset(size.width / 2, size.height / 2),
       size.width / 2,
@@ -751,5 +718,5 @@ class _AccordRoundTogglePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AccordRoundTogglePainter o) =>
-      o.isLyrics != isLyrics || o.active != active || o.enabled != enabled;
+      o.isLyrics != isLyrics || o.active != active || o.enabled != enabled || o.fadeAlpha != fadeAlpha;
 }

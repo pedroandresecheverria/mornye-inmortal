@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:mornye/widgets/mornye_chrome.dart';
 import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -339,45 +340,17 @@ class MornyeAppleTrackRow extends StatelessWidget {
 }
 
 class _PlusHairline extends StatelessWidget {
-  const _PlusHairline({
-    required this.indent,
-    required this.light,
-    required this.strong,
-  });
+  const _PlusHairline({required this.indent, required this.light, required this.strong});
   final double indent;
   final bool light, strong;
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 1,
-    width: double.infinity,
-    child: CustomPaint(
-      painter: _PlusLinePainter(indent: indent, light: light, strong: strong),
-    ),
-  );
-}
-
-class _PlusLinePainter extends CustomPainter {
-  const _PlusLinePainter({
-    required this.indent,
-    required this.light,
-    required this.strong,
-  });
-  final double indent;
-  final bool light, strong;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..strokeWidth = 0.85
-      ..blendMode = light ? BlendMode.srcOver : BlendMode.plus
-      ..color = light
-          ? Colors.black.withValues(alpha: strong ? 0.16 : 0.13)
-          : Colors.white.withValues(alpha: strong ? 0.22 : 0.17);
-    canvas.drawLine(Offset(indent, 0.5), Offset(size.width, 0.5), p);
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Divider(
+      height: 0.5, thickness: 0.5, indent: indent, endIndent: 20,
+      color: onSurface.withValues(alpha: light ? (strong ? 0.14 : 0.10) : (strong ? 0.18 : 0.14)),
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _PlusLinePainter o) =>
-      o.indent != indent || o.light != light || o.strong != strong;
 }
 
 class _PlusDotsPainter extends CustomPainter {
@@ -477,6 +450,164 @@ class MornyeAppleAlbumFooter extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class MornyeAppleTrackSwipe extends StatefulWidget {
+  const MornyeAppleTrackSwipe({
+    super.key,
+    required this.child,
+    required this.onQueue,
+    required this.onAddToPlaylist,
+    required this.onMore,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final Future<void> Function(bool fullSwipe) onQueue;
+  final VoidCallback onAddToPlaylist;
+  final VoidCallback onMore;
+  final bool enabled;
+
+  @override
+  State<MornyeAppleTrackSwipe> createState() => _MornyeAppleTrackSwipeState();
+}
+
+class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
+    with SingleTickerProviderStateMixin {
+  static const double _leftSnap = 152.0;
+  static const Color _purple = Color(0xFF5E5CE6);
+  static const Color _addGray = Color(0xFFE5E7EA);
+  static const Color _addBlue = Color(0xFF0A66C2);
+
+  late final AnimationController _anim = AnimationController.unbounded(vsync: this);
+  double _dx = 0.0;
+  bool _hapticFired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim.addListener(() {
+      if (mounted) setState(() => _dx = _anim.value);
+    });
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  void _to(double target) {
+    _anim.value = _dx;
+    _anim.animateTo(target, duration: const Duration(milliseconds: 230), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final isFull = _dx >= w * 0.54;
+        final scheme = Theme.of(context).colorScheme;
+        final moreBg = Color.lerp(scheme.surface, Colors.black, 0.12)!;
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => _anim.stop(),
+          onHorizontalDragUpdate: (d) {
+            var next = _dx + (d.primaryDelta ?? 0.0);
+            if (next < -_leftSnap) next = -_leftSnap + (next + _leftSnap) * 0.28;
+            if (next > w * 0.88) next = w * 0.88;
+            final fullNow = next >= w * 0.54;
+            if (fullNow && !_hapticFired) {
+              _hapticFired = true;
+              HapticFeedback.mediumImpact();
+            } else if (!fullNow && _hapticFired) {
+              _hapticFired = false;
+            }
+            setState(() => _dx = next);
+          },
+          onHorizontalDragEnd: (d) {
+            final vx = d.primaryVelocity ?? 0.0;
+            if (_dx >= 82.0 || vx > 650) {
+              final full = isFull;
+              _hapticFired = false;
+              HapticFeedback.lightImpact();
+              widget.onQueue(full);
+              _to(0.0);
+            } else if (_dx <= -54.0 || vx < -500) {
+              _to(-_leftSnap);
+            } else {
+              _to(0.0);
+            }
+          },
+          onTap: _dx.abs() > 2.0 ? () => _to(0.0) : null,
+          child: ClipRect(
+            child: Stack(
+              children: [
+                if (_dx > 0.5)
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 110),
+                        width: isFull ? w : _dx.clamp(0.0, w),
+                        color: _purple,
+                        alignment: isFull ? Alignment.center : Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: const Icon(Icons.playlist_play_rounded, color: Colors.white, size: 26),
+                      ),
+                    ),
+                  ),
+                if (_dx < -0.5)
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        width: (-_dx).clamp(0.0, w),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 34,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () { _to(0.0); widget.onMore(); },
+                                child: Container(
+                                  color: moreBg, alignment: Alignment.center,
+                                  child: Icon(Icons.more_vert, color: scheme.onSurface.withValues(alpha: 0.92), size: 22),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              flex: 66,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () { _to(0.0); widget.onAddToPlaylist(); },
+                                child: Container(
+                                  color: _addGray, alignment: Alignment.center,
+                                  child: const Icon(Icons.add, color: _addBlue, size: 26),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Transform.translate(
+                  offset: Offset(_dx, 0),
+                  child: ColoredBox(
+                    color: _dx.abs() > 0.5 ? scheme.surface : Colors.transparent,
+                    child: IgnorePointer(ignoring: _dx.abs() > 4.0, child: widget.child),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

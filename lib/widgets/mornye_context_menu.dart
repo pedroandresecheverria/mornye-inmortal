@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:mornye/theme/mornye_theme.dart';
 import 'package:mornye/widgets/mornye_chrome.dart';
+import 'package:mornye/widgets/mornye_apple_album_surface.dart';
 
 /// Bounds of the tapped control or row, in the root overlay's coordinates.
 Rect? mornyeMenuAnchor(BuildContext context) {
@@ -600,9 +601,7 @@ class MornyeContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = inheritSurface
-        ? Theme.of(context)
-        : MornyeTheme.fromContext(context);
+    final alb = mornyeActiveAlbumTint.value; final theme = inheritSurface ? Theme.of(context) : MornyeTheme.fromContext(context, brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : null, chromeSurface: Theme.of(context).extension()?.chromeSurface ?? alb?.color);
     final dark = theme.brightness == Brightness.dark;
     final visibleGroups = groups.where((group) => group.isNotEmpty).toList();
     final shortcuts = quickActions.isEmpty

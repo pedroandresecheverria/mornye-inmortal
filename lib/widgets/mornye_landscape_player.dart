@@ -23,6 +23,7 @@ class MornyeLandscapePlayer extends StatefulWidget {
     this.volume,
     required this.page,
     required this.isPlaying,
+    this.hasLyrics = true,
     required this.onPageChanged,
     this.lyricsOptions,
     this.controlsHeldOpen = false,
@@ -40,6 +41,7 @@ class MornyeLandscapePlayer extends StatefulWidget {
   final Widget? volume;
   final int page;
   final bool isPlaying;
+  final bool hasLyrics;
   final bool controlsHeldOpen;
   final bool autoHideLyricsControls;
   final bool autoHideLyricsControlsWithAccessibility;
@@ -233,86 +235,32 @@ class _MornyeLandscapePlayerState extends State<MornyeLandscapePlayer> {
                                                   bottom: 52,
                                                   child: IgnorePointer(
                                                     ignoring: !_actionsVisible,
-                                                    child: AnimatedOpacity(
-                                                      opacity: _actionsVisible
-                                                          ? 1
-                                                          : 0,
-                                                      duration:
-                                                          _actionsFade.duration,
-                                                      curve: _actionsFade.curve,
-                                                      child:
-                                                          widget.lyricsOptions!,
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                  ),
-                          ),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 14,
-                            height: 48,
-                            child: GestureDetector(
-                              key: const ValueKey('landscape-actions-reveal'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _reveal,
-                              child: IgnorePointer(
-                                ignoring: !_actionsVisible,
-                                child: ExcludeSemantics(
-                                  excluding: !_actionsVisible,
-                                  child: AnimatedOpacity(
-                                    opacity: _actionsVisible ? 1 : 0,
+                                                    child: TweenAnimationBuilder<double>(
+                                    tween: Tween(end: _actionsVisible ? 1.0 : 0.0),
                                     duration: _actionsFade.duration,
                                     curve: _actionsFade.curve,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 20,
-                                      ),
+                                    builder: (context, fa, _) => Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 20),
                                       child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           MornyeBottomCircleToggle(
-                                            isLyrics: true,
-                                            active: widget.page == 1,
-                                            tooltip: widget.page == 1
-                                                ? context
-                                                      .l10n
-                                                      .nowPlayingTabPlayer
-                                                : context
-                                                      .l10n
-                                                      .nowPlayingTabLyrics,
-                                            onPressed: () =>
-                                                widget.onPageChanged(
-                                                  widget.page == 1 ? 0 : 1,
-                                                ),
+                                            isLyrics: true, enabled: widget.hasLyrics, fadeAlpha: fa, active: widget.page == 1,
+                                            tooltip: widget.page == 1 ? context.l10n.nowPlayingTabPlayer : context.l10n.nowPlayingTabLyrics,
+                                            onPressed: () => widget.onPageChanged(widget.page == 1 ? 0 : 1),
                                           ),
                                           AudioOutputButton(
-                                            color: Colors.white,
-                                            onPickerChanged: (open) {
-                                              if (!mounted) return;
-                                              setState(
-                                                () => _audioOutputOpen = open,
-                                              );
-                                              _scheduleHide();
-                                            },
+                                            color: Colors.white, fadeAlpha: fa,
+                                            onPickerChanged: (open) { if (!mounted) return; setState(() => _audioOutputOpen = open); _scheduleHide(); },
                                           ),
                                           MornyeBottomCircleToggle(
-                                            isLyrics: false,
-                                            active: widget.page == 2,
-                                            tooltip:
-                                                context.l10n.nowPlayingUpNext,
-                                            onPressed: () =>
-                                                widget.onPageChanged(
-                                                  widget.page == 2 ? 0 : 2,
-                                                ),
+                                            isLyrics: false, fadeAlpha: fa, active: widget.page == 2,
+                                            tooltip: context.l10n.nowPlayingUpNext,
+                                            onPressed: () => widget.onPageChanged(widget.page == 2 ? 0 : 2),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                  ),
+                                    ),                                  ),
                                 ),
                               ),
                             ),

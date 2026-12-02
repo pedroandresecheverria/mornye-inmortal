@@ -597,8 +597,8 @@ class MornyeActionCapsule extends ConsumerWidget {
         radius: radius,
         child: MornyeGlass.navigation(
           radius: radius,
-          tintColor: dark ? Colors.black : Colors.white,
-          tintOpacity: dark ? 0.45 : 0.55,
+          tintColor: null,
+          tintOpacity: 0.60,
           blurEnabled: ref.watch(mornyeBlurEnabledProvider),
           child: HeaderActionGroup(
             child: Padding(
@@ -995,12 +995,8 @@ class HeaderCircleButton extends ConsumerWidget {
           enabled: onPressed != null,
           child: MornyeGlass.navigation(
             radius: (buttonSize ?? 48) / 2,
-            tintColor:
-                glassTintColor ??
-                (scheme.brightness == Brightness.dark
-                    ? Colors.black
-                    : Colors.white),
-            tintOpacity: glassTintOpacity ?? 0.16,
+            tintColor: glassTintColor,
+            tintOpacity: glassTintOpacity ?? 0.60,
             blurEnabled: blurEnabled,
             child: button,
           ),
