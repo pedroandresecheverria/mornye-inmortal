@@ -57,7 +57,6 @@ jobs:
       - name: Preparar dependencias y parches Flutter
         run: |
           flutter pub get
-          dart scripts/gen_l10n.dart
           dart scripts/prepare_flutter_sdk.dart
           dart run flutter_launcher_icons
 
