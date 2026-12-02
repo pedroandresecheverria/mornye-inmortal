@@ -199,6 +199,7 @@ class AlbumDescription extends StatelessWidget {
                 ),
               ),
               Divider(
+                endIndent: 20,
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
               ),
             ],
