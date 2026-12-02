@@ -53,7 +53,7 @@ jobs:
 
       - name: Compilar APKs Release
         run: |
-          bash scripts/build_android.sh --production --target lib/main.dart
+          bash scripts/build_android.sh --lite --target lib/main.dart
           ls -la build/app/outputs/flutter-apk/
 
       - name: Firmar APKs automaticamente
