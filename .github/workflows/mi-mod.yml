@@ -1,0 +1,74 @@
+name: Compilar Mornye Inmortal
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      MORNYE_DISCORD_SDK: "0"
+    steps:
+      - name: Liberar espacio en disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "25"
+
+      - name: Activar Rust toolchain
+        working-directory: rust_backend
+        run: rustup show
+
+      - name: Instalar libclang para Rust
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev
+
+      - name: Instalar Android SDK y NDK r30
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;30.0.16248370" "platforms;android-37.0" "build-tools;37.0.0" "cmake;4.1.2"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Preparar dependencias y parches Flutter
+        run: |
+          flutter pub get
+          dart scripts/gen_l10n.dart
+          dart scripts/prepare_flutter_sdk.dart
+          dart run flutter_launcher_icons
+
+      - name: Compilar APKs Release
+        run: |
+          bash scripts/build_android.sh --production --target lib/main.dart
+          ls -la build/app/outputs/flutter-apk/
+
+      - name: Firmar APKs automaticamente
+        run: |
+          keytool -genkey -v -keystore /tmp/mod.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mod -storepass mornye123 -keypass mornye123 -dname "CN=MornyeMod, O=Andy, C=BO"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          apk_dir=build/app/outputs/flutter-apk
+          for abi in arm64-v8a armeabi-v7a; do
+            if [ -f "$apk_dir/app-${abi}-release.apk" ]; then
+              "$apksigner" sign --ks /tmp/mod.jks --ks-key-alias mod --ks-pass pass:mornye123 --key-pass pass:mornye123 --out "$apk_dir/Mornye-Inmortal-${abi}.apk" "$apk_dir/app-${abi}-release.apk"
+            fi
+          done
+
+      - name: Subir APKs listos para descargar
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mornye-Inmortal-APKs
+          path: build/app/outputs/flutter-apk/Mornye-Inmortal-*.apk
