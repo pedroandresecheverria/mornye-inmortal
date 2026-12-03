@@ -474,10 +474,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         end: l.end,
         text: stripped,
         words: cleanedWords,
+        romanization: l.romanization,
+        romanizationWords: l.romanizationWords,
         translation: l.translation,
-        pronunciation: l.pronunciation,
+        translationWords: l.translationWords,
+        voice: l.voice,
         isBackground: l.isBackground,
-        isOppositeTurn: l.isOppositeTurn,
+        vocalGroup: l.vocalGroup,
       );
     }).toList(growable: false);
     _lineDirections = lyricLineDirections(_lines.map((line) => line.text));
