@@ -154,7 +154,7 @@ Future<_AlbumPal> _sampleCoverPalette(
         0.97,
       );
       res = (
-        top: HSLColor.fromAHSL(1, 220, 0.03, lTop).toColor(),
+        top: HSLColor.fromAHSL(1, 0, 0.0, lTop).toColor(),
         bot: HSLColor.fromAHSL(
           1,
           220,
@@ -174,8 +174,8 @@ Future<_AlbumPal> _sampleCoverPalette(
     }
   } else if (neutralDark / fullN > 0.36 && fullLumSum / fullN < 0.24) {
     res = (
-      top: const Color(0xFF18191A),
-      bot: const Color(0xFF111213),
+      top: const Color(0xFF161616),
+      bot: const Color(0xFF101010),
       vibrant: const Color(0xA8FFFFFF),
       light: false,
     );
@@ -217,8 +217,8 @@ Future<_AlbumPal> _sampleCoverPalette(
         0.97,
       );
       res = (
-        top: HSLColor.fromAHSL(1, 220, 0.03, lTop).toColor(),
-        bot: HSLColor.fromAHSL(1, 220, 0.03, lTop - 0.035).toColor(),
+        top: HSLColor.fromAHSL(1, 0, 0.0, lTop).toColor(),
+        bot: HSLColor.fromAHSL(1, 0, 0.0, lTop - 0.035).toColor(),
         vibrant: const Color(0x8C000000),
         light: true,
       );
@@ -242,39 +242,57 @@ Future<_AlbumPal> _sampleCoverPalette(
 
 _AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, double aB, double avgLum, double colorShare, bool allowLight, double darkRatio) {
   final famH = HSLColor.fromColor(Color.from(alpha: 1, red: fR, green: fG, blue: fB));
-  final blend = famH.saturation > 0.38 ? 0.88 : 0.74;
+  // Usar 94% del bin dominante puro para NO lavar el color con arena/blanco secundario!
+  final blend = famH.saturation > 0.28 ? 0.95 : 0.82;
   var h = HSLColor.fromColor(Color.from(alpha: 1, red: fR * blend + aR * (1 - blend), green: fG * blend + aG * (1 - blend), blue: fB * blend + aB * (1 - blend)));
-  final isTeal = h.hue >= 166 && h.hue < 196;
-  if (h.hue >= 196 && h.hue <= 232 && h.saturation > 0.25) {
-    h = h.withHue((h.hue + 11.0).clamp(210.0, 224.0));
+
+  // Mono real -> gris puro sin tinte celeste
+  if (colorShare < 0.14 || h.saturation < 0.08) {
+    return (top: const Color(0xFF181818), bot: const Color(0xFF101010), vibrant: const Color(0xA8FFFFFF), light: false);
   }
+
   final isGreen = h.hue >= 85 && h.hue < 166;
-  final isOceanBlue = h.hue >= 196 && h.hue <= 242;
+  final isTeal = h.hue >= 166 && h.hue < 194;
+  final isCerulean = h.hue >= 194 && h.hue <= 242;
   final isRed = h.hue <= 38 || h.hue >= 330;
-  final isVivid = famH.saturation >= 0.38 && colorShare >= 0.28;
-  final sat = colorShare < 0.22
-      ? (h.saturation * 1.05).clamp(0.12, 0.30)
-      : isGreen
-      ? (h.saturation * 1.32).clamp(0.56, allowLight ? 0.76 : 0.84)
+  final isVivid = famH.saturation >= 0.34 && colorShare >= 0.25;
+
+  // Sin empujar Sparkling a violeta (+11 eliminado): mantiene el azul ceruleo puro de Apple Music (202°-210°)
+  if (isCerulean && h.hue < 201) {
+    h = h.withHue((h.hue + 4.0).clamp(201.0, 212.0));
+  }
+
+  // Saturacion rica y densa estilo Apple Music (cero aspecto lavado/lechoso)
+  final sat = isGreen
+      ? (h.saturation * 1.42).clamp(0.72, 0.88)
       : isTeal
-      ? (h.saturation * 1.26).clamp(0.52, allowLight ? 0.78 : 0.76)
-      : isOceanBlue
-      ? (h.saturation * 1.38).clamp(0.58, allowLight ? 0.74 : 0.78)
+      ? (h.saturation * 1.35).clamp(0.64, 0.84)
+      : isCerulean
+      ? (h.saturation * 1.45).clamp(0.70, 0.86)
       : isRed
-      ? (h.saturation * 1.22).clamp(0.38, 0.64)
-      : (isVivid ? (h.saturation * 1.34).clamp(0.50, 0.86) : (h.saturation * 1.24).clamp(0.28, 0.52));
+      ? (h.saturation * 1.28).clamp(0.48, 0.74)
+      : (isVivid ? (h.saturation * 1.38).clamp(0.58, 0.88) : (h.saturation * 1.25).clamp(0.32, 0.60));
+
+  // Luminosidad profunda (evita que My Ballads o Sparkling se vean blancos/lavados)
   final baseL = isRed
-      ? (allowLight ? 0.24 : (0.145 + avgLum * 0.04).clamp(0.14, 0.18))
+      ? (allowLight ? 0.20 : (0.135 + avgLum * 0.03).clamp(0.13, 0.165))
       : isGreen
-      ? (allowLight ? (0.26 + avgLum * 0.05).clamp(0.26, 0.30) : (0.16 + avgLum * 0.03).clamp(0.155, 0.185))
+      ? (allowLight ? (0.185 + avgLum * 0.03).clamp(0.18, 0.215) : (0.135 + avgLum * 0.025).clamp(0.13, 0.16))
       : isTeal
-      ? (allowLight ? (0.31 + avgLum * 0.06).clamp(0.31, 0.355) : (0.175 + avgLum * 0.04).clamp(0.165, 0.21))
-      : isOceanBlue
-      ? (allowLight ? (0.29 + avgLum * 0.06).clamp(0.29, 0.34) : (0.20 + avgLum * 0.04).clamp(0.195, 0.235))
-      : (isVivid ? (allowLight ? (0.29 + avgLum * 0.06).clamp(0.29, 0.34) : (0.19 + avgLum * 0.06).clamp(0.18, 0.24)) : (allowLight ? (0.23 + avgLum * 0.05).clamp(0.23, 0.28) : (0.14 + avgLum * 0.04).clamp(0.135, 0.175)));
+      ? (allowLight ? (0.265 + avgLum * 0.04).clamp(0.26, 0.305) : (0.155 + avgLum * 0.03).clamp(0.15, 0.185))
+      : isCerulean
+      ? (allowLight ? (0.255 + avgLum * 0.04).clamp(0.25, 0.295) : (0.175 + avgLum * 0.03).clamp(0.17, 0.205))
+      : (isVivid
+            ? (allowLight ? (0.24 + avgLum * 0.04).clamp(0.24, 0.28) : (0.165 + avgLum * 0.04).clamp(0.16, 0.20))
+            : (allowLight ? (0.19 + avgLum * 0.04).clamp(0.19, 0.23) : (0.13 + avgLum * 0.03).clamp(0.125, 0.16)));
+
   final topC = h.withSaturation(sat).withLightness(baseL).toColor();
-  final botC = h.withSaturation((sat * 0.96).clamp(0.10, 0.86)).withLightness((baseL * (allowLight ? 0.80 : 0.62)).clamp(0.08, 0.30)).toColor();
-  final vib = Color.lerp(h.withSaturation((sat * 0.72).clamp(0.18, 0.66)).withLightness(0.80).toColor(), Colors.white, 0.46)!.withValues(alpha: 0.82);
+  // Degradado inferior mucho mas rico y contrastado como Apple Music (0.58 en oscuro, 0.68 en claro)
+  final botC = h
+      .withSaturation((sat * 0.98).clamp(0.12, 0.90))
+      .withLightness((baseL * (allowLight ? 0.68 : 0.56)).clamp(0.065, 0.22))
+      .toColor();
+  final vib = Color.lerp(h.withSaturation((sat * 0.76).clamp(0.20, 0.70)).withLightness(0.78).toColor(), Colors.white, 0.42)!.withValues(alpha: 0.84);
   return (top: topC, bot: botC, vibrant: vib, light: false);
 }
 
@@ -295,8 +313,8 @@ class MornyeAppleAlbumSurface extends StatefulWidget {
 
 class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
   _AlbumPal _pal = (
-    top: const Color(0xFF18191A),
-    bot: const Color(0xFF111213),
+    top: const Color(0xFF161616),
+    bot: const Color(0xFF101010),
     vibrant: const Color(0xA8FFFFFF),
     light: false,
   );
@@ -329,7 +347,7 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
     final hl = Theme.of(context).brightness == Brightness.light;
-    if (hl != _hostLight || _pal.top == const Color(0xFF18191A)) {
+    if (hl != _hostLight || _pal.top == const Color(0xFF161616)) {
       _hostLight = hl;
       _resolve();
     } else {

@@ -236,16 +236,21 @@ class MornyeGlass extends ConsumerWidget {
     );
     var tint = scheme.surfaceContainerHigh;
     if (highlightBorder) {
-      // Bubble context menus use a soft translucent tinted fill (alpha: 0.88)
-      // paired with the illuminated _MornyeGlassRim so internal menu scrolling
-      // runs at a locked 120 FPS without re-blurring the background every frame.
       final artTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? mornyeActiveAlbumTint.value?.color;
       final bgTint = Theme.of(context).scaffoldBackgroundColor;
       final hasAlbumBg = bgTint != Colors.black && bgTint != const Color(0xFF000000) && bgTint != const Color(0xFF121212) && bgTint != Colors.white && bgTint != Colors.transparent;
       final srcTint = artTint ?? (hasAlbumBg ? bgTint : null);
-      final hslT = srcTint != null ? HSLColor.fromColor(srcTint) : null;
-      final richT = hslT?.withSaturation((hslT.saturation * 1.4).clamp(0.22, 0.80)).withLightness(dark ? 0.24 : 0.82).toColor();
-      final menuBase = tintColor ?? (richT != null ? (dark ? Color.lerp(const Color(0xFF1E1E22), richT, 0.58)! : Color.lerp(const Color(0xFFF5F5F8), richT, 0.45)!) : (dark ? const Color(0xFF252528) : const Color(0xFFF7F7FA)));
+      final hsl = srcTint != null ? HSLColor.fromColor(srcTint) : null;
+      final isMono = hsl == null || hsl.saturation < 0.08 || hsl.lightness < 0.05 || hsl.lightness > 0.95;
+      final richT = isMono
+          ? null
+          : hsl.withSaturation((hsl.saturation * 1.35).clamp(0.20, 0.80)).withLightness(dark ? 0.22 : 0.82).toColor();
+      final menuBase = tintColor ??
+          (richT != null
+              ? (dark
+                    ? Color.lerp(const Color(0xFF242424), richT, 0.58)!
+                    : Color.lerp(const Color(0xFFEBEBEB), richT, 0.45)!)
+              : (dark ? const Color(0xFF242424) : const Color(0xFFEBEBEB)));
       tint = menuBase.withValues(alpha: 0.88);
     } else if (translucent) {
       final sBg = Theme.of(context).scaffoldBackgroundColor; final hasAlb = sBg != Colors.black && sBg != const Color(0xFF000000) && sBg != const Color(0xFF121212) && sBg != Colors.white && sBg != Colors.transparent; final artworkTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? (hasAlb ? sBg : mornyeActiveAlbumTint.value?.color);
@@ -254,9 +259,20 @@ class MornyeGlass extends ConsumerWidget {
       var opacity = tintOpacity ?? (strongTint ? 0.80 : 0.60);
       if (tintColor == null && artworkTint != null) {
         final hsl = HSLColor.fromColor(artworkTint);
-        final richT = hsl.withSaturation((hsl.saturation * 1.4).clamp(0.22, 0.80)).withLightness(dark ? 0.24 : 0.82).toColor();
-        tintSource = dark ? Color.lerp(const Color(0xFF1E1E22), richT, 0.58)! : Color.lerp(const Color(0xFFF5F5F8), richT, 0.45)!;
-        opacity = tintOpacity ?? 0.60;
+        final isMono = hsl.saturation < 0.08 || hsl.lightness < 0.05 || hsl.lightness > 0.95;
+        if (isMono) {
+          tintSource = dark ? const Color(0xFF242424) : const Color(0xFFEBEBEB);
+          opacity = tintOpacity ?? (dark ? 0.56 : 0.62);
+        } else {
+          final richT = hsl
+              .withSaturation((hsl.saturation * 1.35).clamp(0.20, 0.80))
+              .withLightness(dark ? 0.22 : 0.82)
+              .toColor();
+          tintSource = dark
+              ? Color.lerp(const Color(0xFF242424), richT, 0.58)!
+              : Color.lerp(const Color(0xFFEBEBEB), richT, 0.45)!;
+          opacity = tintOpacity ?? 0.60;
+        }
       }
       var baseTint = tintSource.withValues(
         alpha: dark ? opacity * 0.82 : (opacity * 0.88).clamp(0.50, 1.0),
