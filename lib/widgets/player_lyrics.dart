@@ -449,7 +449,47 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     _lineLayoutKey = null;
     _lines = lyricsWithDisplayEnds(
       lyricsTimelineWithGaps(lyricsShiftedBy(widget.lyrics.lines, _offset)),
-    );
+    ).map((l) {
+      if (!l.isBackground) return l;
+      final stripped = l.text.trim().replaceFirst(RegExp(r'^\(\s*'), '').replaceFirst(RegExp(r'\s*\)$'), '');
+      final words = l.words;
+      if (words == null || words.isEmpty) {
+        return LyricLine(
+          timestamp: l.timestamp,
+          endTime: l.endTime,
+          text: stripped,
+          words: l.words,
+          translation: l.translation,
+          pronunciation: l.pronunciation,
+          isBackground: l.isBackground,
+          isOppositeTurn: l.isOppositeTurn,
+        );
+      }
+      final cleanedWords = [
+        for (var i = 0; i < words.length; i++)
+          LyricWord(
+            timestamp: words[i].timestamp,
+            endTime: words[i].endTime,
+            text: i == 0 && i == words.length - 1
+                ? words[i].text.replaceFirst(RegExp(r'^\(\s*'), '').replaceFirst(RegExp(r'\s*\)$'), '')
+                : i == 0
+                    ? words[i].text.replaceFirst(RegExp(r'^\(\s*'), '')
+                    : i == words.length - 1
+                        ? words[i].text.replaceFirst(RegExp(r'\s*\)$'), '')
+                        : words[i].text,
+          ),
+      ];
+      return LyricLine(
+        timestamp: l.timestamp,
+        endTime: l.endTime,
+        text: stripped,
+        words: cleanedWords,
+        translation: l.translation,
+        pronunciation: l.pronunciation,
+        isBackground: l.isBackground,
+        isOppositeTurn: l.isOppositeTurn,
+      );
+    }).toList(growable: false);
     _lineDirections = lyricLineDirections(_lines.map((line) => line.text));
     _timeline = LyricTimelineIndex(_lines);
     _rowReveal.stop();
@@ -1350,8 +1390,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   context,
                   background: line.isBackground,
                 );
+                final cleanBgText = line.isBackground
+                    ? line.text.trim().replaceFirst(RegExp(r'^\(\s*'), '').replaceFirst(RegExp(r'\s*\)$'), '')
+                    : line.text;
                 content = Text(
-                  line.text,
+                  cleanBgText,
                   textAlign: textAlign,
                   style: usePlusBlend
                       ? baseLyricStyle.copyWith(
