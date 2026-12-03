@@ -1,3 +1,5 @@
+import 'package:mornye/services/music_player_service.dart';
+import 'package:mornye/theme/cover_palette.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -419,12 +421,16 @@ class _LyricsOptionsButtonState extends ConsumerState<LyricsOptionsButton> {
       final activeMornye = activeTheme.extension<MornyeTheme>();
       final activeChrome = Color.alphaBlend(
         (() {
-        final h = HSLColor.fromColor(widget.colorScheme.primary);
+        final uri = musicPlayerRuntime.handler?.mediaItem.value?.artUri?.toString();
+        final pal = uri != null
+            ? CoverPalette.peek(uri, Brightness.dark, neutralGrayscale: false)
+            : null;
+        final h = HSLColor.fromColor(pal?.primary ?? widget.colorScheme.primary);
         return h.saturation < 0.08
-            ? const Color(0xFF28282C)
-            : h.withSaturation((h.saturation * 1.45).clamp(0.24, 0.85)).withLightness(0.32).toColor();
-      })().withValues(alpha: 0.72),
-      const Color(0xFF1C1C20),
+            ? const Color(0xFF26262A)
+            : h.withSaturation((h.saturation * 1.50).clamp(0.34, 0.90)).withLightness(0.32).toColor();
+      })().withValues(alpha: 0.76),
+      const Color(0xFF18181C),
       );
       final tintedMenuTheme = activeTheme.copyWith(
         colorScheme: widget.colorScheme,

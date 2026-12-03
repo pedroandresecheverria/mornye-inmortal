@@ -1,3 +1,5 @@
+import 'package:mornye/providers/music_player_provider.dart';
+import 'package:mornye/theme/cover_palette.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -39,14 +41,18 @@ Future<void> showAudioInfoSheet(
 }) {
   unawaited(metadata.ensureFileMetadata());
   final scheme = Theme.of(context).colorScheme;
+  final uri = musicPlayerRuntime.handler?.mediaItem.value?.artUri?.toString();
+  final livePal = uri != null
+      ? CoverPalette.peek(uri, Brightness.dark, neutralGrayscale: false)
+      : null;
+  final baseC = livePal?.primary ?? scheme.primary;
+  final h = HSLColor.fromColor(baseC);
+  final richC = h.saturation < 0.08
+      ? const Color(0xFF222226)
+      : h.withSaturation((h.saturation * 1.48).clamp(0.32, 0.88)).withLightness(0.28).toColor();
   final sheetTint = Color.alphaBlend(
-    (() {
-      final h = HSLColor.fromColor(scheme.primary);
-      return h.saturation < 0.08
-          ? const Color(0xFF242428)
-          : h.withSaturation((h.saturation * 1.42).clamp(0.22, 0.84)).withLightness(0.28).toColor();
-    })().withValues(alpha: 0.70),
-    const Color(0xFF161618),
+    richC.withValues(alpha: 0.74),
+    const Color(0xFF141416),
   );
   return showAppModalBottomSheet<void>(
     context: context,
@@ -57,7 +63,7 @@ Future<void> showAudioInfoSheet(
       blurEnabled: false,
       samplesBackdrop: false,
       tintColor: sheetTint,
-      tintOpacity: 0.96,
+      tintOpacity: 0.78,
       child: AppScrollableSheet(
       builder: (context, controller) => ListenableBuilder(
         listenable: metadata,

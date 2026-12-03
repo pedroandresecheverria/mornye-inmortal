@@ -311,7 +311,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final target = List.generate(_lines.length, (index) {
       final line = _lines[index];
       if (line.text.isEmpty) return _activeLines.contains(index) ? 1.0 : 0.0;
-      if (line.isBackground) return index <= _active ? 1.0 : 0.0;
+      if (line.isBackground) return 1.0;
       return 1.0;
     });
     if (immediate || MediaQuery.disableAnimationsOf(context)) {
@@ -1343,13 +1343,29 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   textAlign: textAlign,
                 );
               } else {
+                final usePlusBlend = mornye && !isActive && !highContrast;
+                final baseLyricStyle = _primaryLyricStyle(
+                  context,
+                  background: line.isBackground,
+                );
                 content = Text(
                   line.text,
                   textAlign: textAlign,
-                  style: _primaryLyricStyle(
-                    context,
-                    background: line.isBackground,
-                  ).copyWith(color: color),
+                  style: usePlusBlend
+                      ? baseLyricStyle.copyWith(
+                          color: null,
+                          foreground: Paint()
+                            ..blendMode = BlendMode.plus
+                            ..color = Color.fromRGBO(
+                              255,
+                              255,
+                              255,
+                              line.isBackground
+                                  ? 0.20
+                                  : (_userScrolling ? 0.42 : 0.24),
+                            ),
+                        )
+                      : baseLyricStyle.copyWith(color: color),
                 );
                 content = _withLyricSupplements(
                   context,
@@ -1405,7 +1421,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   child: content,
                   builder: (context, value, child) => LyricBlur(
                     sigma: value,
-                    settled: value == sigma,
+                    settled: value == sigma && value > 0.25,
                     child: child!,
                   ),
                 );
@@ -1457,8 +1473,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       duration: motion,
                       curve: Curves.easeOutCubic,
                       child: AnimatedOpacity(
-                        opacity: mornye
-                            ? (isActive || highContrast ? 1.0 : (_userScrolling ? 0.52 : (line.isBackground ? 0.58 : 0.34)))
+                        opacity: mornye ? (line.isBackground ? (isActive ? 1.0 : 0.0) : 1.0)
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same
