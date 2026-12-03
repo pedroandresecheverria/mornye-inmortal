@@ -7,23 +7,10 @@ uniform sampler2D uTex;
 
 out vec4 fragColor;
 
-vec2 twist(vec2 uv, vec2 center, float radius, float angle) {
-  vec2 d = uv - center;
-  float dist = length(d);
-  if (dist < radius) {
-    float pct = 1.0 - (dist / radius);
-    float theta = pct * pct * angle;
-    float s = sin(theta);
-    float c = cos(theta);
-    d = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
-  }
-  return center + d;
-}
-
-vec2 rot(vec2 uv, float a, float scale) {
-  vec2 p = (uv - 0.5) / scale;
-  float s = sin(a);
-  float c = cos(a);
+vec2 sampleLayer(vec2 uv, vec2 offset, float angle, float scale) {
+  vec2 p = (uv - 0.5 - offset) / scale;
+  float s = sin(angle);
+  float c = cos(angle);
   return vec2(p.x * c - p.y * s, p.x * s + p.y * c) + 0.5;
 }
 
@@ -32,25 +19,26 @@ void main() {
   float aspect = uSize.x / max(uSize.y, 1.0);
   vec2 p = vec2((uv.x - 0.5) * aspect + 0.5, uv.y);
 
-  float t = uTime * 0.28;
+  // Velocidades exactas de las 4 capas de Apple Music (38s, 26s, 31s, 19s)
+  float a1 = uTime * (6.28318 / 38.0);
+  float a2 = -uTime * (6.28318 / 26.0) + 1.05;
+  float a3 = uTime * (6.28318 / 31.0) + 2.10;
+  float a4 = -uTime * (6.28318 / 19.0) + 3.40;
 
-  // Torsiones en espiral (brazos de galaxia estilo Apple Music!)
-  vec2 g1 = twist(p, vec2(0.5 + sin(t * 0.7) * 0.18, 0.5 + cos(t * 0.6) * 0.14), 1.35, 3.4);
-  vec2 g2 = twist(g1, vec2(0.5 - cos(t * 0.5) * 0.22, 0.5 + sin(t * 0.8) * 0.18), 1.15, -2.8);
+  // Cuadricula 2x2 superpuesta a distintas escalas (1.80x, 1.35x, 1.45x, 0.95x)
+  vec3 l1 = texture(uTex, clamp(sampleLayer(p, vec2(0.0, 0.0), a1, 1.80), 0.02, 0.98)).rgb;
+  vec3 l2 = texture(uTex, clamp(sampleLayer(p, vec2(-0.24, -0.22), a2, 1.35), 0.02, 0.98)).rgb;
+  vec3 l3 = texture(uTex, clamp(sampleLayer(p, vec2(0.26, 0.20), a3, 1.45), 0.02, 0.98)).rgb;
+  vec3 l4 = texture(uTex, clamp(sampleLayer(p, vec2(0.04, -0.05), a4, 0.95), 0.02, 0.98)).rgb;
 
-  // 4 capas escaladas (125%, 85%, 55%, 35%) girando en contra-rotacion
-  vec3 c1 = texture(uTex, clamp(rot(g2, t * 0.55, 1.35), 0.02, 0.98)).rgb;
-  vec3 c2 = texture(uTex, clamp(rot(g2, -t * 0.75 + 1.2, 0.95), 0.02, 0.98)).rgb;
-  vec3 c3 = texture(uTex, clamp(rot(g1, t * 0.95 + 2.4, 0.68), 0.02, 0.98)).rgb;
-  vec3 c4 = texture(uTex, clamp(rot(g2, -t * 0.45 + 3.8, 0.48), 0.02, 0.98)).rgb;
+  vec3 col = mix(l1, l2, 0.45);
+  col = mix(col, l3, 0.40);
+  // Mezcla luminosa suave del nucleo central (0.95x)
+  col = 1.0 - (1.0 - col) * (1.0 - l4 * 0.42);
 
-  vec3 col = mix(c1, c2, 0.48);
-  col = mix(col, c3, 0.34);
-  col = mix(col, c4, 0.24);
-
-  // Vineteado profundo para contraste cristalino
-  float dist = length((uv - 0.5) * vec2(1.1, 1.0));
-  col *= mix(1.06, 0.58, smoothstep(0.18, 0.92, dist));
+  // Vineteado sutil de Apple Music
+  float dist = length((uv - 0.5) * vec2(1.05, 1.0));
+  col *= mix(1.02, 0.68, smoothstep(0.22, 0.98, dist));
 
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
