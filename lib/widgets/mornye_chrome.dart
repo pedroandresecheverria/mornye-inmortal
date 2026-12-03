@@ -238,9 +238,9 @@ class MornyeGlass extends ConsumerWidget {
     if (highlightBorder) {
       final bgTint = Theme.of(context).scaffoldBackgroundColor;
       final hasAlbumBg = bgTint != Colors.black && bgTint != const Color(0xFF000000) && bgTint != const Color(0xFF121212) && bgTint != Colors.white && bgTint != Colors.transparent;
-      final srcTint = mornyeActiveAlbumTint.value?.color ?? Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? (hasAlbumBg ? bgTint : null);
+      final srcTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? (hasAlbumBg ? bgTint : null);
       final hsl = srcTint != null ? HSLColor.fromColor(srcTint) : null;
-      final isMono = hsl == null || hsl.saturation < 0.08 || hsl.lightness < 0.05 || hsl.lightness > 0.95;
+      final isMono = hsl == null || hsl.saturation < 0.05 || hsl.lightness < 0.05 || hsl.lightness > 0.95;
       final richT = isMono
           ? null
           : hsl.withSaturation((hsl.saturation * 1.35).clamp(0.20, 0.80)).withLightness(dark ? 0.22 : 0.82).toColor();
@@ -252,13 +252,13 @@ class MornyeGlass extends ConsumerWidget {
               : (dark ? const Color(0xFF242424) : const Color(0xFFEBEBEB)));
       tint = menuBase.withValues(alpha: 0.88);
     } else if (translucent) {
-      final sBg = Theme.of(context).scaffoldBackgroundColor; final hasAlb = sBg != Colors.black && sBg != const Color(0xFF000000) && sBg != const Color(0xFF121212) && sBg != Colors.white && sBg != Colors.transparent; final artworkTint = mornyeActiveAlbumTint.value?.color ?? Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? (hasAlb ? sBg : null);
+      final sBg = Theme.of(context).scaffoldBackgroundColor; final hasAlb = sBg != Colors.black && sBg != const Color(0xFF000000) && sBg != const Color(0xFF121212) && sBg != Colors.white && sBg != Colors.transparent; final artworkTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? (hasAlb ? sBg : null);
       var tintSource =
           tintColor ?? (dark ? scheme.surfaceContainerHigh : Colors.white);
       var opacity = tintOpacity ?? (strongTint ? 0.80 : 0.60);
       if (tintColor == null && artworkTint != null) {
         final hsl = HSLColor.fromColor(artworkTint);
-        final isMono = hsl.saturation < 0.08 || hsl.lightness < 0.05 || hsl.lightness > 0.95;
+        final isMono = hsl.saturation < 0.05 || hsl.lightness < 0.05 || hsl.lightness > 0.95;
         if (isMono) {
           tintSource = dark ? const Color(0xFF242424) : const Color(0xFFEBEBEB);
           opacity = tintOpacity ?? (dark ? 0.56 : 0.62);

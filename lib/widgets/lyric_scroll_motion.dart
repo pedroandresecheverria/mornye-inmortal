@@ -27,18 +27,18 @@ class LyricScrollMotion extends StatefulWidget {
   final int motionRevision;
   final double previousProgress;
 
-  static const duration = Duration(milliseconds: 1050);
+  static const duration = Duration(milliseconds: 880);
 
   /// The list scroll to a new line. It starts from rest with no acceleration
   /// either and settles without overshoot. A plain critically damped spring
   /// accelerates hardest on its first frame, which read as a jerk, above all
   /// when that frame was late; this one arrives just as soon.
-  static const scrollDuration = Duration(milliseconds: 680);
-  static final Curve scrollCurve = _SoftSpringCurve(14.5, scrollDuration);
+  static const scrollDuration = Duration(milliseconds: 660);
+  static final Curve scrollCurve = _SoftSpringCurve(15.5, scrollDuration);
 
   // Softer than the scroll, so later rows keep trailing it.
   static final _spring = SpringSimulation(
-    SpringDescription.withDampingRatio(mass: 1, stiffness: 78, ratio: 0.88),
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 95, ratio: 0.94),
     0,
     1,
     0,
@@ -62,9 +62,9 @@ class _LyricScrollMotionState extends State<LyricScrollMotion> {
     );
     final inherited = _initialOffset * (1 - scroll);
     if (motion.rowsAfterFocus <= 0) return inherited;
-    final delay = motion.rowsAfterFocus.clamp(1, 7) * 0.052;
+    final delay = motion.rowsAfterFocus.clamp(1, 6) * 0.035;
     final following = t <= delay ? 0.0 : LyricScrollMotion._spring.x(t - delay);
-    return inherited + motion.distance.clamp(-128, 128) * (scroll - following);
+    return inherited + (motion.distance * 0.55).clamp(-54.0, 54.0) * (scroll - following);
   }
 
   @override

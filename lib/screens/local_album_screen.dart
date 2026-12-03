@@ -935,7 +935,9 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
                   widget.artistName.trim().toLowerCase()
               ? track.artistName
               : null;
-          return MornyeAppleTrackSwipe(
+          return MornyeCascadeTile(
+            index: index,
+            child: MornyeAppleTrackSwipe(
             enabled: !isSelectionMode,
             onQueue: (_) async {
               final q = libraryItemQueueSwipe(ref, UnifiedLibraryItem.fromLocalLibrary(track));
@@ -973,6 +975,7 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
                 ? null
                 : () => enterSelectionMode(track.id),
             onMore: () => _openMetadata(track),
+            ),
             ),
           );
         }

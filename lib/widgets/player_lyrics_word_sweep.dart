@@ -412,10 +412,10 @@ class _WordHighlightedLyricLineState
     TextDirection? textDirection,
     TextAlign? textAlign,
   }) {
-    final highlightedColor = widget.colorScheme.onSurface;
+    final highlightedColor = (context.isMornye && widget.line.isBackground) ? const Color(0x57FFFFFF) : widget.colorScheme.onSurface;
     final mornye = context.isMornye;
     final pendingColor = mornye
-        ? const Color(0x52FFFFFF)
+        ? const Color(0x42FFFFFF)
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
     return _SweepingTimedLyricText(
       segments: [for (final word in words) word.text],
@@ -533,14 +533,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
     _pendingPainter = TextPainter(
       text: TextSpan(
         text: text,
-        style: widget.pendingColor.value == 0x52FFFFFF
-            ? widget.style.copyWith(
-                color: null,
-                foreground: Paint()
-                  ..blendMode = BlendMode.plus
-                  ..color = const Color(0x52FFFFFF),
-              )
-            : widget.style.copyWith(color: widget.pendingColor),
+        style: widget.style.copyWith(color: widget.pendingColor),
       ),
       textAlign: widget.textAlign,
       textDirection: textDirection,
@@ -676,11 +669,11 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
               highlightLift: widget.liftEnabled
-                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.075)
-                        .clamp(0.0, 2.8)
+                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.05)
+                        .clamp(0.0, 2.0)
                   : 0,
               glowSigma: widget.liftEnabled && widget.glowEnabled
-                  ? textScaler.scale(widget.style.fontSize ?? 24) * 0.26
+                  ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
                   : 0,
             ),
           ),
@@ -820,7 +813,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
         bounds,
         Paint()
           ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.78 * glow).clamp(0.0, 1.0))
+          ..color = Color.fromRGBO(255, 255, 255, (0.72 * glow).clamp(0.0, 1.0))
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,

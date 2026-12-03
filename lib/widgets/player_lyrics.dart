@@ -311,7 +311,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final target = List.generate(_lines.length, (index) {
       final line = _lines[index];
       if (line.text.isEmpty) return _activeLines.contains(index) ? 1.0 : 0.0;
-      if (line.isBackground) return (_activeLines.contains(index) || (_active >= 0 && _displayLayout.leadForLine[index] == _focus && index <= _active + 1)) ? 1.0 : 0.0;
+      if (line.isBackground) return index <= _active ? 1.0 : 0.0;
       return 1.0;
     });
     if (immediate || MediaQuery.disableAnimationsOf(context)) {
@@ -563,8 +563,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (!_visible) return;
     _userScrollIdleTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_visible) return;
-      setState(() => _userScrolling = false);
-      unawaited(_maybeAutoScroll(_active));
+      setState(() => _userScrolling = false); unawaited(_maybeAutoScroll(_active));
     });
   }
 
@@ -1108,10 +1107,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 notification.direction != ScrollDirection.idle);
         if (dragging) {
           _stopScrollMotion();
-          final wasScrolling = _userScrolling;
-          _userScrolling = true;
-          _userScrollIdleTimer?.cancel();
-          if (!wasScrolling) setState(() {});
+          final was = _userScrolling; _userScrolling = true; _userScrollIdleTimer?.cancel(); if (!was) setState(() {});
         } else if (notification is ScrollEndNotification && _userScrolling) {
           // Start the return-to-playback timeout only after the drag and its
           // momentum finish. A direction notification is not an idle event:
@@ -1347,19 +1343,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   textAlign: textAlign,
                 );
               } else {
-                final usePlus = mornye && !isActive && !highContrast;
-                final baseStyle = _primaryLyricStyle(context, background: line.isBackground);
                 content = Text(
                   line.text,
                   textAlign: textAlign,
-                  style: usePlus
-                      ? baseStyle.copyWith(
-                          color: null,
-                          foreground: Paint()
-                            ..blendMode = BlendMode.plus
-                            ..color = Color.fromRGBO(255, 255, 255, _userScrolling ? 0.56 : 0.38),
-                        )
-                      : baseStyle.copyWith(color: color),
+                  style: _primaryLyricStyle(
+                    context,
+                    background: line.isBackground,
+                  ).copyWith(color: color),
                 );
                 content = _withLyricSupplements(
                   context,
@@ -1408,14 +1398,22 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               : distance == 2
                               ? 3.6
                               : 4.8);
-                content = TweenAnimationBuilder<double>(
-                  tween: Tween(end: sigma),
+                final targetPlus = highContrast
+                    ? 1.0
+                    : (isActive
+                          ? (line.isBackground ? 0.34 : 1.0)
+                          : (_userScrolling
+                                ? (line.isBackground ? 0.32 : 0.48)
+                                : (line.isBackground ? 0.18 : 0.25)));
+                content = TweenAnimationBuilder<Offset>(
+                  tween: Tween(end: Offset(sigma, targetPlus)),
                   duration: motion,
                   curve: Curves.easeInOutCubic,
                   child: content,
-                  builder: (context, value, child) => LyricBlur(
-                    sigma: value,
-                    settled: value == sigma,
+                  builder: (context, val, child) => LyricBlur(
+                    sigma: val.dx,
+                    settled: (val.dx - sigma).abs() < 0.01,
+                    plusAlpha: val.dy,
                     child: child!,
                   ),
                 );

@@ -613,3 +613,66 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
     );
   }
 }
+
+class MornyeCascadeTile extends StatefulWidget {
+  const MornyeCascadeTile({
+    super.key,
+    required this.index,
+    required this.child,
+  });
+  final int index;
+  final Widget child;
+
+  @override
+  State<MornyeCascadeTile> createState() => _MornyeCascadeTileState();
+}
+
+class _MornyeCascadeTileState extends State<MornyeCascadeTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _c,
+    curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    final delay = Duration(milliseconds: (widget.index.clamp(0, 10) * 34));
+    if (delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Future.delayed(delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _curve,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _curve.value;
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(-26.0 * (1.0 - t), 0),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
