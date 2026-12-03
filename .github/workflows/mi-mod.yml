@@ -158,7 +158,7 @@ jobs:
       - name: Empaquetar Mornye.app
         run: |
           app="build/macos/Build/Products/Release/Mornye.app"
-          codesign --force --deep --sign - "$app"
+          codesign --force --sign - --entitlements macos/Runner/Release.entitlements "$app"
           mkdir -p build/desktop
           ditto -c -k --sequesterRsrc --keepParent "$app" build/desktop/Mornye-Inmortal-macOS.zip
 

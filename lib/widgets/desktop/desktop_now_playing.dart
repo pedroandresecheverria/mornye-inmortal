@@ -1,3 +1,4 @@
+import 'package:mornye/widgets/desktop/macos_wave_mesh_background.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
@@ -131,7 +132,7 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
           fit: StackFit.expand,
           children: [
             if (mornye)
-              MornyePlayerBackground(artUri: mediaItem?.artUri)
+              MacosWaveMeshBackground(artUri: mediaItem?.artUri)
             else if (mediaItem != null)
               MaterialPlayerBackdrop(
                 mediaItem: mediaItem,
