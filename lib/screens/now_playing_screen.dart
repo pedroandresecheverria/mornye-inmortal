@@ -2236,67 +2236,84 @@ class _AppleIosMeshCache {
     final key = img.hashCode;
     final hit = _colorsCache[key];
     if (hit != null) return hit;
+
     final h = HSLColor.fromColor(fallback);
-    final baseHue = h.hue;
-    final baseSat = h.saturation < 0.08 ? 0.0 : h.saturation.clamp(0.42, 0.88);
-    final baseLight = h.saturation < 0.08 ? 0.16 : h.lightness.clamp(0.24, 0.46);
-    List<Color> res;
-    if (baseSat == 0.0) {
-      res = const [
-        Color(0xFF28282C),
-        Color(0xFF1C1C20),
-        Color(0xFF323236),
-        Color(0xFF161618),
-      ];
-    } else {
-      res = [
-        HSLColor.fromAHSL(1, baseHue, baseSat, baseLight).toColor(),
-        HSLColor.fromAHSL(1, (baseHue + 28) % 360, (baseSat * 1.05).clamp(0.45, 0.92), (baseLight * 1.12).clamp(0.26, 0.50)).toColor(),
-        HSLColor.fromAHSL(1, (baseHue - 32 + 360) % 360, (baseSat * 0.95).clamp(0.38, 0.86), (baseLight * 0.82).clamp(0.18, 0.38)).toColor(),
-        HSLColor.fromAHSL(1, (baseHue + 52) % 360, (baseSat * 0.90).clamp(0.35, 0.84), (baseLight * 1.05).clamp(0.22, 0.46)).toColor(),
-      ];
-    }
+    final isGray = h.saturation < 0.08;
+    final List<Color> seed = isGray
+        ? const [
+            Color(0xFF28282C),
+            Color(0xFF1A1A1E),
+            Color(0xFF323238),
+            Color(0xFF141416),
+          ]
+        : [
+            HSLColor.fromAHSL(1, h.hue, 0.82, 0.34).toColor(),
+            HSLColor.fromAHSL(1, (h.hue + 65) % 360, 0.80, 0.30).toColor(),
+            HSLColor.fromAHSL(1, (h.hue + 165) % 360, 0.78, 0.24).toColor(),
+            HSLColor.fromAHSL(1, (h.hue + 265) % 360, 0.84, 0.32).toColor(),
+          ];
+
     if (_colorsCache.length > 24) _colorsCache.clear();
-    _colorsCache[key] = res;
+    _colorsCache[key] = seed;
+
     img.toByteData(format: ui.ImageByteFormat.rawRgba).then((bd) {
       if (bd == null) return;
       final px = bd.buffer.asUint8List();
       final w = img.width;
       final ht = img.height;
-      Color sampleQuad(int x0, int y0, int x1, int y1, Color fb) {
-        double bestScore = -1;
-        Color best = fb;
-        for (int y = y0; y < y1; y += 4) {
-          for (int x = x0; x < x1; x += 4) {
-            final i = (y * w + x) * 4;
-            if (i + 3 >= px.length) continue;
-            final c = Color.fromARGB(255, px[i], px[i + 1], px[i + 2]);
-            final ch = HSLColor.fromColor(c);
-            if (ch.lightness < 0.14 || ch.lightness > 0.84) continue;
-            final sc = ch.saturation * (1.0 - (ch.lightness - 0.46).abs());
-            if (sc > bestScore) {
-              bestScore = sc;
-              best = c;
-            }
+
+      // Agrupar en 12 sectores de matiz (30 grados cada uno) para rescatar TODOS los colores distintos de la portada!
+      final bucketScore = List<double>.filled(12, 0.0);
+      final bucketBestSat = List<double>.filled(12, 0.0);
+      final bucketHue = List<double>.filled(12, 0.0);
+      final bucketLight = List<double>.filled(12, 0.32);
+
+      for (int y = 0; y < ht; y += 3) {
+        for (int x = 0; x < w; x += 3) {
+          final i = (y * w + x) * 4;
+          if (i + 3 >= px.length) continue;
+          final c = Color.fromARGB(255, px[i], px[i + 1], px[i + 2]);
+          final ch = HSLColor.fromColor(c);
+          if (ch.lightness < 0.12 || ch.lightness > 0.86 || ch.saturation < 0.16) continue;
+          // Evitar que el amarillo verdoso de mezcla domine artificialmente
+          final weight = math.pow(ch.saturation, 1.6).toDouble() * (1.0 - (ch.lightness - 0.48).abs());
+          final b = ((ch.hue % 360) ~/ 30).clamp(0, 11);
+          bucketScore[b] += weight;
+          if (ch.saturation > bucketBestSat[b]) {
+            bucketBestSat[b] = ch.saturation;
+            bucketHue[b] = ch.hue;
+            bucketLight[b] = ch.lightness;
           }
         }
-        final bh = HSLColor.fromColor(best);
-        if (bh.saturation < 0.08) return fb;
-        return HSLColor.fromAHSL(
-          1,
-          bh.hue,
-          (bh.saturation * 1.22).clamp(0.45, 0.92),
-          bh.lightness.clamp(0.24, 0.48),
-        ).toColor();
       }
-      _colorsCache[key] = [
-        sampleQuad(0, 0, w ~/ 2, ht ~/ 2, res[0]),
-        sampleQuad(w ~/ 2, 0, w, ht ~/ 2, res[1]),
-        sampleQuad(0, ht ~/ 2, w ~/ 2, ht, res[2]),
-        sampleQuad(w ~/ 2, ht ~/ 2, w, ht, res[3]),
-      ];
+
+      final order = List<int>.generate(12, (i) => i)
+        ..sort((a, b) => bucketScore[b].compareTo(bucketScore[a]));
+
+      final picked = <Color>[];
+      for (final b in order) {
+        if (bucketScore[b] <= 0.05) break;
+        final hue = bucketHue[b];
+        final sat = math.pow(bucketBestSat[b], 0.55).toDouble().clamp(0.68, 0.94);
+        final lit = bucketLight[b].clamp(0.24, 0.42);
+        picked.add(HSLColor.fromAHSL(1, hue, sat, lit).toColor());
+        if (picked.length == 4) break;
+      }
+
+      if (picked.isNotEmpty) {
+        while (picked.length < 4) {
+          final base = HSLColor.fromColor(picked[picked.length % picked.length]);
+          picked.add(
+            base
+                .withHue((base.hue + 22 * picked.length) % 360)
+                .withLightness((base.lightness * 0.78).clamp(0.16, 0.36))
+                .toColor(),
+          );
+        }
+        _colorsCache[key] = picked;
+      }
     }).catchError((_) {});
-    return res;
+    return seed;
   }
 }
 
@@ -2408,7 +2425,7 @@ class _AccordBlendPainter extends CustomPainter {
     final meshProg = _AppleIosMeshCache.program;
     void drawMeshLayer(dynamic tex, double alpha) {
       if (meshProg != null) {
-        final cols = _AppleIosMeshCache.colorsFor(tex.bg as ui.Image, deepTint);
+        final cols = _AppleIosMeshCache.colorsFor(tex.be as ui.Image, deepTint);
         final sh = meshProg.fragmentShader();
         sh.setFloat(0, size.width);
         sh.setFloat(1, size.height);
