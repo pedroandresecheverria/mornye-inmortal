@@ -234,7 +234,7 @@ class _WordHighlightedLyricLineState
   /// position plus the time a frame takes to reach the screen.
   Duration _currentPosition() {
     final position = _audioPosition();
-    return _advancing ? position + (_displayLead + const Duration(milliseconds: 240)) * _speed : position;
+    return _advancing ? position + _displayLead * _speed : position;
   }
 
   void _previewChanged() {
