@@ -1,9 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mornye/theme/cover_palette.dart';
 
 class MacosWaveMeshBackground extends StatefulWidget {
   const MacosWaveMeshBackground({super.key, required this.artUri});
@@ -15,165 +13,133 @@ class MacosWaveMeshBackground extends StatefulWidget {
 
 class _MacosWaveMeshBackgroundState extends State<MacosWaveMeshBackground>
     with SingleTickerProviderStateMixin {
-  ui.FragmentProgram? _program;
-  late final Ticker _ticker;
-  double _time = 0.0;
-  Duration? _lastElapsed;
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 28),
+  )..repeat();
 
-  List<Color> _colors = const [
-    Color(0xFF0E4D45),
-    Color(0xFF9E3B18),
-    Color(0xFF143554),
-    Color(0xFF1A6B4A),
-  ];
+  ImageProvider? _provider;
+
+  // Matriz: contraste 1.25 + saturacion 2.55 para efecto galaxia vivo de Apple Music macOS
+  static const _galaxyFilter = ColorFilter.matrix(<double>[
+     2.18, -0.89, -0.09, 0, -31.8,
+    -0.27,  1.56, -0.09, 0, -31.8,
+    -0.27, -0.89,  2.36, 0, -31.8,
+     0.00,  0.00,  0.00, 1,   0.0,
+  ]);
 
   @override
   void initState() {
     super.initState();
-    _loadShader();
-    _resolveColors();
-    _ticker = createTicker((elapsed) {
-      final dt = _lastElapsed == null
-          ? 0.016
-          : (elapsed - _lastElapsed!).inMicroseconds / 1000000.0;
-      _lastElapsed = elapsed;
-      if (mounted) {
-        setState(() => _time += dt.clamp(0.0, 0.05));
-      }
-    })..start();
-  }
-
-  Future<void> _loadShader() async {
-    try {
-      final p = await ui.FragmentProgram.fromAsset('assets/shaders/macos_wave_mesh.frag');
-      if (mounted) setState(() => _program = p);
-    } catch (_) {}
+    _syncProvider();
   }
 
   @override
   void didUpdateWidget(covariant MacosWaveMeshBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.artUri != widget.artUri) _resolveColors();
+    if (oldWidget.artUri != widget.artUri) _syncProvider();
   }
 
-  Color _boost(Color c, double hueShift, double light) {
-    final h = HSLColor.fromColor(c);
-    if (h.saturation < 0.08) {
-      return HSLColor.fromAHSL(1, 0, 0, light.clamp(0.08, 0.24)).toColor();
+  void _syncProvider() {
+    final uri = widget.artUri;
+    if (uri == null) {
+      setState(() => _provider = null);
+      return;
     }
-    return HSLColor.fromAHSL(
-      1,
-      (h.hue + hueShift) % 360,
-      (h.saturation * 1.45).clamp(0.55, 0.92),
-      light.clamp(0.14, 0.44),
-    ).toColor();
-  }
-
-  Future<void> _resolveColors() async {
-    final uri = widget.artUri?.toString();
-    if (uri == null || uri.isEmpty) return;
-    try {
-      final path = uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri;
-      final file = File(path);
-      if (await file.exists()) {
-        final bytes = await file.readAsBytes();
-        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 24, targetHeight: 24);
-        final frame = await codec.getNextFrame();
-        final img = frame.image;
-        final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
-        img.dispose();
-        if (bd != null && mounted) {
-          final px = bd.buffer.asUint8List();
-          Color bestIn(int x0, int y0, int x1, int y1, Color fallback) {
-            double bestScore = -1;
-            Color best = fallback;
-            for (int y = y0; y < y1; y++) {
-              for (int x = x0; x < x1; x++) {
-                final i = (y * 24 + x) * 4;
-                final c = Color.fromARGB(255, px[i], px[i + 1], px[i + 2]);
-                final h = HSLColor.fromColor(c);
-                if (h.lightness < 0.12 || h.lightness > 0.85) continue;
-                final score = h.saturation * (1.0 - (h.lightness - 0.48).abs());
-                if (score > bestScore) {
-                  bestScore = score;
-                  best = c;
-                }
-              }
-            }
-            return best;
-          }
-          final c1 = bestIn(0, 0, 12, 12, const Color(0xFF0E4D6E));
-          final c2 = bestIn(12, 0, 24, 14, const Color(0xFF9C6B30));
-          final c3 = bestIn(0, 12, 12, 24, const Color(0xFF0A2E46));
-          final c4 = bestIn(10, 8, 22, 22, const Color(0xFF17668C));
-          setState(() {
-            _colors = [
-              _boost(c1, 0, 0.30),
-              _boost(c2, 0, 0.32),
-              _boost(c3, 0, 0.14),
-              _boost(c4, 0, 0.28),
-            ];
-          });
-          return;
-        }
-      }
-    } catch (_) {}
+    ImageProvider next;
+    if (uri.scheme == 'file') {
+      next = FileImage(File(uri.toFilePath()));
+    } else if (uri.scheme == 'http' || uri.scheme == 'https') {
+      next = NetworkImage(uri.toString());
+    } else {
+      next = FileImage(File(uri.toString()));
+    }
+    setState(() => _provider = ResizeImage(next, width: 160, height: 160));
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_program == null) {
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 600),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_colors[0], _colors[1], _colors[2]],
+    final prov = _provider;
+    if (prov == null) return const ColoredBox(color: Color(0xFF0A0D12));
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Color(0xFF07090D)),
+          ColorFiltered(
+            colorFilter: _galaxyFilter,
+            child: ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 88, sigmaY: 88, tileMode: TileMode.mirror),
+              child: AnimatedBuilder(
+                animation: _ctrl,
+                builder: (context, child) {
+                  final a = _ctrl.value * 2 * math.pi;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Capa base oscura amplia
+                      Transform.translate(
+                        offset: Offset(math.cos(a) * 65, math.sin(a) * 50),
+                        child: Transform.rotate(
+                          angle: a,
+                          child: Transform.scale(scale: 2.35, child: child),
+                        ),
+                      ),
+                      // Capa galaxia en contra-rotacion con mezcla aditiva suave
+                      Opacity(
+                        opacity: 0.72,
+                        child: Transform.translate(
+                          offset: Offset(math.sin(a * 1.3) * -80, math.cos(a) * 65),
+                          child: Transform.rotate(
+                            angle: -a * 1.5 + 1.1,
+                            child: Transform.scale(scale: 2.65, child: child),
+                          ),
+                        ),
+                      ),
+                      // Nucleo luminoso desplazado
+                      Opacity(
+                        opacity: 0.48,
+                        child: Transform.translate(
+                          offset: Offset(math.cos(a * 0.8 + 2.0) * 95, math.sin(a * 1.2) * -75),
+                          child: Transform.rotate(
+                            angle: a * 0.7 - 0.8,
+                            child: Transform.scale(scale: 1.95, child: child),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+                child: Image(
+                  image: prov,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
           ),
-        ),
-      );
-    }
-    return CustomPaint(
-      painter: _WaveMeshPainter(program: _program!, time: _time, colors: _colors),
-      size: Size.infinite,
+          // Vineteado cinematografico suave para contraste cristalino
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.center,
+                radius: 1.15,
+                colors: [
+                  Colors.black.withValues(alpha: 0.14),
+                  Colors.black.withValues(alpha: 0.46),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
-}
-
-class _WaveMeshPainter extends CustomPainter {
-  const _WaveMeshPainter({
-    required this.program,
-    required this.time,
-    required this.colors,
-  });
-  final ui.FragmentProgram program;
-  final double time;
-  final List<Color> colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final shader = program.fragmentShader();
-    shader.setFloat(0, size.width);
-    shader.setFloat(1, size.height);
-    shader.setFloat(2, time);
-    var idx = 3;
-    for (final c in colors) {
-      shader.setFloat(idx++, c.r);
-      shader.setFloat(idx++, c.g);
-      shader.setFloat(idx++, c.b);
-      shader.setFloat(idx++, 1.0);
-    }
-    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
-  }
-
-  @override
-  bool shouldRepaint(covariant _WaveMeshPainter old) =>
-      old.time != time || old.colors != colors;
 }

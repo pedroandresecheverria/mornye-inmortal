@@ -1,3 +1,4 @@
+final ValueNotifier<bool> _appleCinemaCleanMode = ValueNotifier<bool>(false);
 import 'package:mornye/widgets/desktop/macos_wave_mesh_background.dart';
 import 'dart:async';
 import 'dart:math' as math;
