@@ -275,22 +275,21 @@ _AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, do
 
   // Luminosidad profunda (evita que My Ballads o Sparkling se vean blancos/lavados)
   final baseL = isRed
-      ? (allowLight ? 0.20 : (0.135 + avgLum * 0.03).clamp(0.13, 0.165))
+      ? (allowLight ? 0.17 : (0.125 + avgLum * 0.025).clamp(0.12, 0.155))
       : isGreen
-      ? (allowLight ? (0.185 + avgLum * 0.03).clamp(0.18, 0.215) : (0.135 + avgLum * 0.025).clamp(0.13, 0.16))
+      ? (allowLight ? (0.148 + avgLum * 0.025).clamp(0.145, 0.175) : (0.118 + avgLum * 0.02).clamp(0.115, 0.145))
       : isTeal
-      ? (allowLight ? (0.265 + avgLum * 0.04).clamp(0.26, 0.305) : (0.155 + avgLum * 0.03).clamp(0.15, 0.185))
+      ? (allowLight ? (0.245 + avgLum * 0.035).clamp(0.24, 0.285) : (0.145 + avgLum * 0.025).clamp(0.14, 0.175))
       : isCerulean
-      ? (allowLight ? (0.255 + avgLum * 0.04).clamp(0.25, 0.295) : (0.175 + avgLum * 0.03).clamp(0.17, 0.205))
+      ? (allowLight ? (0.235 + avgLum * 0.035).clamp(0.23, 0.275) : (0.162 + avgLum * 0.025).clamp(0.155, 0.19))
       : (isVivid
-            ? (allowLight ? (0.24 + avgLum * 0.04).clamp(0.24, 0.28) : (0.165 + avgLum * 0.04).clamp(0.16, 0.20))
-            : (allowLight ? (0.19 + avgLum * 0.04).clamp(0.19, 0.23) : (0.13 + avgLum * 0.03).clamp(0.125, 0.16)));
+            ? (allowLight ? (0.215 + avgLum * 0.035).clamp(0.21, 0.255) : (0.15 + avgLum * 0.03).clamp(0.145, 0.185))
+            : (allowLight ? (0.165 + avgLum * 0.03).clamp(0.16, 0.20) : (0.118 + avgLum * 0.025).clamp(0.115, 0.148)));
 
   final topC = h.withSaturation(sat).withLightness(baseL).toColor();
-  // Degradado inferior mucho mas rico y contrastado como Apple Music (0.58 en oscuro, 0.68 en claro)
   final botC = h
       .withSaturation((sat * 0.98).clamp(0.12, 0.90))
-      .withLightness((baseL * (allowLight ? 0.68 : 0.56)).clamp(0.065, 0.22))
+      .withLightness((baseL * (allowLight ? 0.60 : 0.52)).clamp(0.055, 0.19))
       .toColor();
   final vib = Color.lerp(h.withSaturation((sat * 0.76).clamp(0.20, 0.70)).withLightness(0.78).toColor(), Colors.white, 0.42)!.withValues(alpha: 0.84);
   return (top: topC, bot: botC, vibrant: vib, light: false);

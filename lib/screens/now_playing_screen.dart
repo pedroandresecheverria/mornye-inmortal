@@ -2216,7 +2216,7 @@ class _AccordDynamicBlendBackgroundState
         }
 
         return ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.zero,
           child: RepaintBoundary(
             child: CustomPaint(
               painter: _AccordBlendPainter(

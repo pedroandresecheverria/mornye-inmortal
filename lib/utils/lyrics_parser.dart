@@ -10,6 +10,22 @@ Uint8List _encodeLyricsInBackground(String raw) =>
 
 ParsedLyrics _parseLyricsInBackground(String raw) => LyricsParser.parse(raw);
 
+
+(String, List<LyricWord>, bool) _cleanBgParens(String text, List<LyricWord> words, bool isBg) {
+  final t = text.trim();
+  final wrapped = t.length >= 3 && ((t.startsWith('(') && t.endsWith(')')) || (t.startsWith('（') && t.endsWith('）')));
+  if (!isBg && !wrapped) return (text, words, false);
+  if (!wrapped) return (text, words, isBg);
+  final cleanText = t.substring(1, t.length - 1).trim();
+  if (words.isEmpty) return (cleanText, words, true);
+  final nw = List<LyricWord>.of(words);
+  nw[0] = LyricWord(time: nw[0].time, end: nw[0].end, text: nw[0].text.replaceFirst(RegExp(r'^\s*[\(（]\s*'), ''));
+  final last = nw.length - 1;
+  nw[last] = LyricWord(time: nw[last].time, end: nw[last].end, text: nw[last].text.replaceFirst(RegExp(r'\s*[\)）]\s*$'), ''));
+  final filtered = [for (final w in nw) if (w.text.isNotEmpty) w];
+  return (filtered.isEmpty ? cleanText : filtered.map((w) => w.text).join(), filtered, true);
+}
+
 ParsedLyrics _hydrateParsedLyrics(Map<String, dynamic> result) {
   LyricWord word(Map<dynamic, dynamic> value) => LyricWord(
     time: Duration(milliseconds: value['timeMs'] as int),
@@ -25,14 +41,15 @@ ParsedLyrics _hydrateParsedLyrics(Map<String, dynamic> result) {
   for (final value in result['lines'] as List) {
     final row = value as Map;
     final voice = row['voice'] as Map?;
+    final (cText, cWords, cBg) = _cleanBgParens(row['text'] as String, words(row['words']), row['isBackground'] as bool);
     lines.add(
       LyricLine(
         time: Duration(milliseconds: row['timeMs'] as int),
         end: row['endMs'] == null
             ? null
             : Duration(milliseconds: row['endMs'] as int),
-        text: row['text'] as String,
-        words: words(row['words']),
+        text: cText,
+        words: cWords,
         romanization: row['romanization'] as String?,
         romanizationWords: words(row['romanizationWords']),
         translation: row['translation'] as String?,
@@ -45,7 +62,7 @@ ParsedLyrics _hydrateParsedLyrics(Map<String, dynamic> result) {
                 index: voice['index'] as int,
                 isGroup: voice['isGroup'] as bool,
               ),
-        isBackground: row['isBackground'] as bool,
+        isBackground: cBg,
         vocalGroup: row['vocalGroup'] as int?,
       ),
     );
@@ -462,16 +479,17 @@ class LyricsParser {
       for (final tm in timeMatches) {
         final d = _toDuration(tm.group(1), tm.group(2), tm.group(3));
         if (d == null) continue;
+        final (cTextLrc, cWordsLrc, cBgLrc) = _cleanBgParens(cleanContent, words, background != null);
         parsed.add(
           LyricLine(
             time: d,
-            end: words.lastOrNull?.end,
-            text: cleanContent,
-            words: words,
+            end: cWordsLrc.lastOrNull?.end,
+            text: cTextLrc,
+            words: cWordsLrc,
             voice:
-                voice ?? (background != null ? parsed.lastOrNull?.voice : null),
-            isBackground: background != null,
-            vocalGroup: background != null
+                voice ?? (cBgLrc ? parsed.lastOrNull?.voice : null),
+            isBackground: cBgLrc,
+            vocalGroup: cBgLrc
                 ? parsed.lastOrNull?.vocalGroup
                 : parsed.length,
           ),
