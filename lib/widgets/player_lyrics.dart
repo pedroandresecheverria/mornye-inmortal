@@ -1404,7 +1404,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                           .abs();
                 // Nearby lines need visible defocus at the larger lyric size;
                 // progressively soften lines further from the current one.
-                final sigma = !blurLyrics || _userScrolling || isActive || (!line.isBackground && leadIndex == activeLead)
+                final sigma = !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
                           (active < 0
@@ -1461,18 +1461,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               ),
                             );
                           },
-                    child: AnimatedScale(
-                      // Focus changes paint scale, never font metrics or
-                      // wrapping shared by the plain and word-timed line.
-                      scale: isActive ? 1.0 : 0.96,
-                      alignment:
-                          (textAlign == TextAlign.end
-                                  ? AlignmentDirectional.centerEnd
-                                  : AlignmentDirectional.centerStart)
-                              .resolve(lineDirection),
-                      duration: motion,
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedOpacity(
+                    child: AnimatedOpacity(
                         opacity: mornye ? (line.isBackground ? (isActive ? 1.0 : 0.0) : 1.0)
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
@@ -1483,7 +1472,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                             : Curves.easeInOutCubic,
                         child: content,
                       ),
-                    ),
                   ),
                 ),
               );
