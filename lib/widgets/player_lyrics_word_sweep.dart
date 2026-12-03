@@ -234,7 +234,7 @@ class _WordHighlightedLyricLineState
   /// position plus the time a frame takes to reach the screen.
   Duration _currentPosition() {
     final position = _audioPosition();
-    return _advancing ? position + _displayLead * _speed : position;
+    return _advancing ? position + (_displayLead + const Duration(milliseconds: 140)) * _speed : position;
   }
 
   void _previewChanged() {
@@ -415,7 +415,7 @@ class _WordHighlightedLyricLineState
     final highlightedColor = (context.isMornye && widget.line.isBackground) ? const Color(0x56FFFFFF) : widget.colorScheme.onSurface;
     final mornye = context.isMornye;
     final pendingColor = mornye
-        ? const Color(0x44FFFFFF)
+        ? const Color(0x48FFFFFF)
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
     return _SweepingTimedLyricText(
       segments: [for (final word in words) word.text],
@@ -800,7 +800,13 @@ class _TimedLyricSweepPainter extends CustomPainter {
         _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
       }
     } else {
-      pendingPainter.paint(canvas, Offset.zero);
+      if (pendingPainter.text?.style?.color == const Color(0x48FFFFFF)) {
+        canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
+        pendingPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+      } else {
+        pendingPainter.paint(canvas, Offset.zero);
+      }
     }
 
     // A blurred copy of the sung letters behind them. Usually at most one
@@ -812,7 +818,8 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.saveLayer(
         bounds,
         Paint()
-          ..color = Color.fromRGBO(0, 0, 0, 0.55 * glow)
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, (0.76 * glow).clamp(0.0, 1.0))
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,
