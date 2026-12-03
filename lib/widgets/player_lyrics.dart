@@ -1404,7 +1404,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                           .abs();
                 // Nearby lines need visible defocus at the larger lyric size;
                 // progressively soften lines further from the current one.
-                final sigma = !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
+                final sigma = line.isBackground || !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
                           (active < 0
@@ -1462,7 +1462,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                             );
                           },
                     child: AnimatedOpacity(
-                        opacity: mornye ? (line.isBackground ? (isActive ? 1.0 : 0.0) : 1.0)
+                        opacity: mornye ? (line.isBackground ? ((isActive || index == _active + 1) ? 1.0 : 0.0) : 1.0)
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same
