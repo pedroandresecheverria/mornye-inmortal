@@ -2,9 +2,19 @@ name: Compilar Mornye Inmortal
 
 on:
   workflow_dispatch:
+    inputs:
+      compilar_android:
+        description: "Compilar APK para Android (arm64)"
+        type: boolean
+        default: true
+      compilar_macos:
+        description: "Compilar Mornye.app para Mac (Universal Intel/M1)"
+        type: boolean
+        default: true
 
 jobs:
   build-apk:
+    if: ${{ inputs.compilar_android }}
     runs-on: ubuntu-latest
     env:
       MORNYE_DISCORD_SDK: "0"
@@ -71,7 +81,7 @@ jobs:
           if [ ! -f android/mod-fijo.jks ]; then keytool -genkey -v -keystore /tmp/mod.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mod -storepass mornye123 -keypass mornye123 -dname "CN=MornyeMod, O=Andy, C=BO"; else cp android/mod-fijo.jks /tmp/mod.jks; fi
           apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           apk_dir=build/app/outputs/flutter-apk
-          for abi in arm64-v8a armeabi-v7a; do
+          for abi in arm64-v8a; do
             if [ -f "$apk_dir/app-${abi}-release.apk" ]; then
               "$apksigner" sign --ks /tmp/mod.jks --ks-key-alias mod --ks-pass pass:mornye123 --key-pass pass:mornye123 --out "$apk_dir/Mornye-Inmortal-${abi}.apk" "$apk_dir/app-${abi}-release.apk"
             fi
@@ -82,3 +92,78 @@ jobs:
         with:
           name: Mornye-Inmortal-APKs
           path: build/app/outputs/flutter-apk/Mornye-Inmortal-*.apk
+
+  build-macos:
+    if: ${{ inputs.compilar_macos }}
+    name: build-macos-app
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d "/Applications/Xcode_26.1.1.app" ]; then
+            sudo xcode-select -s /Applications/Xcode_26.1.1.app
+          fi
+          xcodebuild -version
+
+      - name: Activar Rust toolchain
+        working-directory: rust_backend
+        run: rustup show
+
+      - name: Cache Cargo macOS
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust_backend/target
+          key: cargo-macos-${{ hashFiles('rust_backend/Cargo.lock') }}
+
+      - name: Compilar motor Rust para macOS
+        run: bash scripts/build_rust_backend.sh desktop
+
+      - name: Cache FFmpeg macOS
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: build/ffmpeg/macos-universal
+          key: ffmpeg-macos-${{ hashFiles('scripts/fetch_desktop_ffmpeg.sh') }}
+
+      - name: Compilar FFmpeg LGPL para macOS
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: bash scripts/fetch_desktop_ffmpeg.sh macos-universal
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Preparar Flutter y iconos
+        run: |
+          flutter pub get
+          dart scripts/prepare_flutter_sdk.dart
+
+      - name: Compilar Mornye.app Release
+        env:
+          MORNYE_SKIP_RUST_BUILD: "1"
+          MORNYE_REQUIRE_FFMPEG: "1"
+        run: |
+          flutter build macos --release --target lib/main.dart             --dart-define="GIT_COMMIT=$(git rev-parse --short=8 HEAD)"
+
+      - name: Empaquetar Mornye.app
+        run: |
+          app="build/macos/Build/Products/Release/Mornye.app"
+          codesign --force --deep --sign - "$app"
+          mkdir -p build/desktop
+          ditto -c -k --sequesterRsrc --keepParent "$app" build/desktop/Mornye-Inmortal-macOS.zip
+
+      - name: Subir Mornye.app listo para tu Mac
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mornye-Inmortal-macOS-App
+          path: build/desktop/Mornye-Inmortal-macOS.zip
