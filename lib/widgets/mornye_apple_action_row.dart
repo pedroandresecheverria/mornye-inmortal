@@ -28,31 +28,27 @@ class MornyeAppleActionRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final light = scheme.brightness == Brightness.light;
     final fg = light ? const Color(0xFF111113) : Colors.white;
-    final vib = scheme.onSurfaceVariant;
-    return GestureDetector(
-      onTap: fn,
-      behavior: HitTestBehavior.opaque,
-      child: RepaintBoundary(
-        child: Container(
-          width: 45,
-          height: 45,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                vib.withValues(alpha: hi ? 0.34 : (light ? 0.13 : 0.22)),
-                vib.withValues(alpha: hi ? 0.22 : (light ? 0.07 : 0.12)),
-              ],
+    return Opacity(
+      opacity: fn == null ? 0.38 : 1.0,
+      child: MornyePressable(
+        onTap: fn,
+        child: MornyeSurface(
+          borderRadius: BorderRadius.circular(23),
+          translucent: true,
+          blur: true,
+          tintColor: null,
+          tintOpacity: hi ? 0.78 : 0.62,
+          padding: EdgeInsets.zero,
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Center(
+              child: Icon(
+                ic,
+                size: 20,
+                color: fg.withValues(alpha: hi ? 1.0 : 0.94),
+              ),
             ),
-            border: Border.all(
-              color: fg.withValues(alpha: light ? 0.09 : 0.16),
-              width: 0.75,
-            ),
-          ),
-          child: Center(
-            child: Icon(ic, size: 20, color: fg.withValues(alpha: 0.92)),
           ),
         ),
       ),
@@ -345,12 +341,33 @@ class _PlusHairline extends StatelessWidget {
   final bool light, strong;
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return Divider(
-      height: 0.5, thickness: 0.5, indent: indent, endIndent: 20,
-      color: onSurface.withValues(alpha: light ? (strong ? 0.14 : 0.10) : (strong ? 0.18 : 0.14)),
+    return Padding(
+      padding: EdgeInsetsDirectional.only(start: indent, end: 20),
+      child: CustomPaint(
+        size: const Size(double.infinity, 1),
+        painter: _AppleCrispLinePainter(light: light, strong: strong),
+      ),
     );
   }
+}
+
+class _AppleCrispLinePainter extends CustomPainter {
+  const _AppleCrispLinePainter({required this.light, required this.strong});
+  final bool light, strong;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..strokeWidth = 0.8
+      ..blendMode = light ? BlendMode.srcOver : BlendMode.plus
+      ..color = light
+          ? Color.fromRGBO(0, 0, 0, strong ? 0.17 : 0.13)
+          : Color.fromRGBO(255, 255, 255, strong ? 0.25 : 0.20);
+    canvas.drawLine(const Offset(0, 0.5), Offset(size.width, 0.5), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AppleCrispLinePainter o) =>
+      o.light != light || o.strong != strong;
 }
 
 class _PlusDotsPainter extends CustomPainter {
