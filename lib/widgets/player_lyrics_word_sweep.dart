@@ -821,26 +821,6 @@ class _TimedLyricSweepPainter extends CustomPainter {
       }
     }
 
-    // Aura BlendMode.plus estilo Apple Music Sing detras de TODAS las palabras cantadas
-    if (isMornyePending && glowSigma > 0) {
-      for (final entry in completedPaths.entries) {
-        final b = entry.value.getBounds().inflate(18);
-        canvas.save();
-        canvas.translate(0, -entry.key);
-        canvas.saveLayer(
-          b,
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..color = const Color.fromRGBO(255, 255, 255, 0.44)
-            ..imageFilter = ImageFilter.blur(sigmaX: 6.5, sigmaY: 6.5),
-        );
-        canvas.clipPath(entry.value, doAntiAlias: false);
-        highlightedPainter.paint(canvas, Offset.zero);
-        canvas.restore();
-        canvas.restore();
-      }
-    }
-
     // Brillo extra en silabas sostenidas largas
     for (final (clip, lift, glow) in glows) {
       final bounds = clip.getBounds().inflate(glowSigma * 3);
@@ -888,20 +868,24 @@ class _TimedLyricSweepPainter extends CustomPainter {
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
       if (isMornyePending && glowSigma > 0) {
-        final glowRect = revealRect.inflate(16);
-        canvas.save();
-        canvas.translate(0, -lift);
-        canvas.saveLayer(
-          glowRect,
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..color = const Color.fromRGBO(255, 255, 255, 0.46)
-            ..imageFilter = ImageFilter.blur(sigmaX: 6.5, sigmaY: 6.5),
-        );
-        canvas.clipRect(revealRect);
-        highlightedPainter.paint(canvas, Offset.zero);
-        canvas.restore();
-        canvas.restore();
+        final fadeOut = (1.0 - ((value - 0.78) / 0.22).clamp(0.0, 1.0));
+        final alpha = (0.52 * fadeOut).clamp(0.0, 1.0);
+        if (alpha > 0.01) {
+          final glowRect = revealRect.inflate(16);
+          canvas.save();
+          canvas.translate(0, -lift);
+          canvas.saveLayer(
+            glowRect,
+            Paint()
+              ..blendMode = BlendMode.plus
+              ..color = Color.fromRGBO(255, 255, 255, alpha)
+              ..imageFilter = ImageFilter.blur(sigmaX: 6.5, sigmaY: 6.5),
+          );
+          canvas.clipRect(revealRect);
+          highlightedPainter.paint(canvas, Offset.zero);
+          canvas.restore();
+          canvas.restore();
+        }
       }
       canvas.save();
       canvas.translate(0, -lift);
