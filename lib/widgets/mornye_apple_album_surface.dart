@@ -147,7 +147,7 @@ Future<_AlbumPal> _sampleCoverPalette(
     cB += bb[nb];
   }
   late final _AlbumPal res;
-  if (colorShare < 0.16) {
+  if (colorShare < 0.16 || (!allowLight && borderN > 0 && borderWhite / borderN > 0.34)) {
     if (allowLight && (lightShare > 0.38 || avgLum > 0.45)) {
       final lTop = (0.83 + (avgLum - 0.44).clamp(0.0, 0.36) * 0.40).clamp(
         0.85,
@@ -413,6 +413,8 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
       onPrimary: _pal.light ? Colors.white : const Color(0xFF111113),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _pal.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+      child: return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _pal.light
           ? SystemUiOverlayStyle.dark
           : SystemUiOverlayStyle.light,
@@ -434,6 +436,7 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
           ),
           child: widget.child,
         ),
+      ),
       ),
     );
   }
