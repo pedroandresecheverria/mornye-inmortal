@@ -672,7 +672,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
                   ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.05)
                         .clamp(0.0, 2.0)
                   : 0,
-              glowSigma: widget.liftEnabled && widget.glowEnabled
+              glowSigma: false
                   ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
                   : 0,
             ),
@@ -800,7 +800,13 @@ class _TimedLyricSweepPainter extends CustomPainter {
         _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
       }
     } else {
-      pendingPainter.paint(canvas, Offset.zero);
+      if (pendingPainter.text?.style?.color == const Color(0x44FFFFFF)) {
+        canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
+        pendingPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+      } else {
+        pendingPainter.paint(canvas, Offset.zero);
+      }
     }
 
     // A blurred copy of the sung letters behind them. Usually at most one
@@ -812,8 +818,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.saveLayer(
         bounds,
         Paint()
-          ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.78 * glow).clamp(0.0, 1.0))
+          ..color = Color.fromRGBO(0, 0, 0, 0.55 * glow)
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,

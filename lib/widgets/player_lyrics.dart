@@ -90,7 +90,7 @@ class _LyricsMaskEdgeClipper extends CustomClipper<Rect> {
 
   @override
   Rect getClip(Size size) =>
-      Rect.fromLTRB(0, 3, size.width, (size.height - 4).clamp(0, size.height));
+      Rect.fromLTRB(0, 0, size.width, (size.height - 1).clamp(0, size.height));
 
   @override
   bool shouldReclip(_LyricsMaskEdgeClipper oldClipper) => false;
@@ -311,7 +311,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final target = List.generate(_lines.length, (index) {
       final line = _lines[index];
       if (line.text.isEmpty) return _activeLines.contains(index) ? 1.0 : 0.0;
-      if (line.isBackground) return 1.0;
+      if (line.isBackground) return index <= _active ? 1.0 : 0.0;
       return 1.0;
     });
     if (immediate || MediaQuery.disableAnimationsOf(context)) {
@@ -328,7 +328,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   // The header stays fixed when controls collapse. Anchor lyrics to it, not
   // to a fraction of the growing viewport, including during the transition.
-  double get _focusInset => 8.0;
+  double get _focusInset =>
+      (MediaQuery.sizeOf(context).height * 0.06).clamp(16.0, 48.0);
 
   @override
   void initState() {
@@ -1362,7 +1363,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               255,
                               255,
                               line.isBackground
-                                  ? 0.22
+                                  ? 0.24
                                   : (_userScrolling ? 0.44 : 0.26),
                             ),
                         )
@@ -1422,7 +1423,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   child: content,
                   builder: (context, value, child) => LyricBlur(
                     sigma: value,
-                    settled: value == sigma && value > 0.25,
+                    settled: value == sigma,
                     child: child!,
                   ),
                 );

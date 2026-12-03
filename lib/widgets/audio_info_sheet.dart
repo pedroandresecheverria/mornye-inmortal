@@ -1,3 +1,4 @@
+import 'package:mornye/screens/now_playing_screen.dart' show mornyeNowPlayingLiveTint;
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/theme/cover_palette.dart';
 import 'dart:async';
@@ -59,12 +60,35 @@ Future<void> showAudioInfoSheet(
     useRootNavigator: true,
     isScrollControlled: true,
     mornyeGlass: false,
-    builder: (context) => MornyeGlassPanel.overlay(
-      blurEnabled: false,
-      samplesBackdrop: false,
-      tintColor: sheetTint,
-      tintOpacity: 0.78,
-      child: AppScrollableSheet(
+    builder: (context) {
+      final liveC = mornyeNowPlayingLiveTint.value ?? baseC;
+      final lh = HSLColor.fromColor(liveC);
+      final tintBase = lh.saturation < 0.06
+          ? const Color(0xFF1E1E22)
+          : lh.withSaturation((lh.saturation * 1.15).clamp(0.38, 0.86)).withLightness(0.18).toColor();
+      final cardFill = lh.saturation < 0.06
+          ? const Color(0xFF28282E)
+          : lh.withSaturation((lh.saturation * 0.95).clamp(0.28, 0.76)).withLightness(0.24).toColor();
+      final baseTheme = Theme.of(context);
+      final tintedScheme = baseTheme.colorScheme.copyWith(
+        surface: tintBase.withValues(alpha: 0.88),
+        surfaceContainerLowest: tintBase.withValues(alpha: 0.88),
+        surfaceContainerLow: tintBase.withValues(alpha: 0.88),
+        surfaceContainer: cardFill.withValues(alpha: 0.72),
+        surfaceContainerHigh: cardFill.withValues(alpha: 0.78),
+      );
+      return Theme(
+        data: baseTheme.copyWith(
+          colorScheme: tintedScheme,
+          canvasColor: Colors.transparent,
+          scaffoldBackgroundColor: Colors.transparent,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: tintBase.withValues(alpha: 0.86),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: AppScrollableSheet(
       builder: (context, controller) => ListenableBuilder(
         listenable: metadata,
         builder: (context, child) => AppBottomSheet(
@@ -79,7 +103,9 @@ Future<void> showAudioInfoSheet(
         ),
       ),
       ),
-    ),
+        ),
+      );
+    },
   );
 }
 

@@ -73,6 +73,8 @@ import 'package:mornye/widgets/mornye_player_artwork.dart';
 import 'package:mornye/providers/player_motion_artwork_provider.dart';
 import 'package:mornye/services/motion_artwork_store.dart';
 
+final ValueNotifier<Color?> mornyeNowPlayingLiveTint = ValueNotifier<Color?>(null);
+
 export 'package:mornye/routes/now_playing_route.dart';
 
 final _log = AppLogger('NowPlaying');
@@ -2238,7 +2240,7 @@ class _AppleIosMeshCache {
     if (hit != null) return hit;
 
     final h = HSLColor.fromColor(fallback);
-    final isGray = h.saturation < 0.08;
+    const isGray = false;
     final List<Color> seed = isGray
         ? const [
             Color(0xFF28282C),
@@ -2311,6 +2313,7 @@ class _AppleIosMeshCache {
           );
         }
         _colorsCache[key] = picked;
+        mornyeNowPlayingLiveTint.value = picked.first;
       }
     }).catchError((_) {});
     return seed;

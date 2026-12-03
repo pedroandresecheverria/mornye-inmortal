@@ -1,3 +1,4 @@
+import 'package:mornye/screens/now_playing_screen.dart' show mornyeNowPlayingLiveTint;
 import 'package:mornye/services/music_player_service.dart';
 import 'package:mornye/theme/cover_palette.dart';
 import 'dart:async';
@@ -421,16 +422,13 @@ class _LyricsOptionsButtonState extends ConsumerState<LyricsOptionsButton> {
       final activeMornye = activeTheme.extension<MornyeTheme>();
       final activeChrome = Color.alphaBlend(
         (() {
-        final uri = musicPlayerRuntime.handler?.mediaItem.value?.artUri?.toString();
-        final pal = uri != null
-            ? CoverPalette.peek(uri, Brightness.dark, neutralGrayscale: false)
-            : null;
-        final h = HSLColor.fromColor(pal?.primary ?? widget.colorScheme.primary);
-        return h.saturation < 0.08
-            ? const Color(0xFF26262A)
-            : h.withSaturation((h.saturation * 1.50).clamp(0.34, 0.90)).withLightness(0.32).toColor();
-      })().withValues(alpha: 0.76),
-      const Color(0xFF18181C),
+        final liveC = mornyeNowPlayingLiveTint.value ?? widget.colorScheme.primary;
+        final h = HSLColor.fromColor(liveC);
+        return h.saturation < 0.06
+            ? const Color(0xFF242428)
+            : h.withSaturation((h.saturation * 1.25).clamp(0.42, 0.88)).withLightness(0.26).toColor();
+      })().withValues(alpha: 0.84),
+      const Color(0xFF141418),
       );
       final tintedMenuTheme = activeTheme.copyWith(
         colorScheme: widget.colorScheme,
