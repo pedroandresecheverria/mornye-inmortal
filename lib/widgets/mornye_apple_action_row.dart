@@ -1,3 +1,4 @@
+import 'package:mornye/widgets/album_detail_header.dart';
 import 'package:flutter/services.dart';
 import 'package:mornye/widgets/mornye_chrome.dart';
 import 'dart:ui' as ui;
@@ -28,30 +29,14 @@ class MornyeAppleActionRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final light = scheme.brightness == Brightness.light;
     final fg = light ? const Color(0xFF111113) : Colors.white;
-    return Opacity(
-      opacity: fn == null ? 0.38 : 1.0,
-      child: MornyePressable(
-        onTap: fn,
-        child: MornyeSurface(
-          borderRadius: BorderRadius.circular(23),
-          translucent: true,
-          blur: true,
-          tintColor: null,
-          tintOpacity: hi ? 0.78 : 0.62,
-          padding: EdgeInsets.zero,
-          child: SizedBox(
-            width: 46,
-            height: 46,
-            child: Center(
-              child: Icon(
-                ic,
-                size: 20,
-                color: fg.withValues(alpha: hi ? 1.0 : 0.94),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return HeaderCircleButton(
+      icon: ic,
+      tooltip: '',
+      onPressed: fn,
+      iconColor: fg.withValues(alpha: hi ? 1.0 : 0.94),
+      glassTintOpacity: hi ? 0.78 : 0.62,
+      buttonSize: 46,
+      iconSize: 20,
     );
   }
 
