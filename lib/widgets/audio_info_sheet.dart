@@ -1,4 +1,3 @@
-import 'package:mornye/theme/cover_palette.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -42,14 +41,11 @@ Future<void> showAudioInfoSheet(
   final scheme = Theme.of(context).colorScheme;
   final sheetTint = Color.alphaBlend(
     (() {
-      final uri = metadata.artUri?.toString();
-      final p = uri != null ? CoverPalette.peek(uri, Brightness.dark, neutralGrayscale: true)?.primary : null;
-      final c = p ?? scheme.primary;
-      final h = HSLColor.fromColor(c);
-      return h.saturation < 0.06
+      final h = HSLColor.fromColor(scheme.primary);
+      return h.saturation < 0.08
           ? const Color(0xFF242428)
-          : h.withSaturation((h.saturation * 1.38).clamp(0.18, 0.80)).withLightness(0.26).toColor();
-    })().withValues(alpha: 0.65),
+          : h.withSaturation((h.saturation * 1.42).clamp(0.22, 0.84)).withLightness(0.28).toColor();
+    })().withValues(alpha: 0.70),
     const Color(0xFF161618),
   );
   return showAppModalBottomSheet<void>(
