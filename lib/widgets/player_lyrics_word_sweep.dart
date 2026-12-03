@@ -669,7 +669,8 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
               highlightLift: widget.liftEnabled
-                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.014).clamp(0.0, 0.42)
+                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.018)
+                        .clamp(0.0, 0.55)
                   : 0,
               glowSigma: widget.liftEnabled && widget.glowEnabled
                   ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
@@ -792,36 +793,18 @@ class _TimedLyricSweepPainter extends CustomPainter {
       if (glowPath != null) glows.add((glowPath, lift, glow));
     }
 
-    final isMornyePending =
-        pendingPainter.text?.style?.color == const Color(0x48FFFFFF);
+    // Move both colors together, so a raised highlight never leaves a dim
+    // duplicate behind. Most words share the resting or completed position.
     if (highlightLift > 0) {
       for (final entry in pendingPaths.entries) {
-        if (isMornyePending) {
-          canvas.save();
-          canvas.translate(0, -entry.key);
-          canvas.clipPath(entry.value, doAntiAlias: false);
-          canvas.saveLayer(
-            entry.value.getBounds().inflate(4),
-            Paint()..blendMode = BlendMode.plus,
-          );
-          pendingPainter.paint(canvas, Offset.zero);
-          canvas.restore();
-          canvas.restore();
-        } else {
-          _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
-        }
+        _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
       }
     } else {
-      if (isMornyePending) {
-        canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
-        pendingPainter.paint(canvas, Offset.zero);
-        canvas.restore();
-      } else {
-        pendingPainter.paint(canvas, Offset.zero);
-      }
+      pendingPainter.paint(canvas, Offset.zero);
     }
 
-    // Brillo extra en silabas sostenidas largas
+    // A blurred copy of the sung letters behind them. Usually at most one
+    // held word glows, so the extra layer stays cheap.
     for (final (clip, lift, glow) in glows) {
       final bounds = clip.getBounds().inflate(glowSigma * 3);
       canvas.save();
@@ -829,8 +812,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.saveLayer(
         bounds,
         Paint()
-          ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.68 * glow).clamp(0.0, 1.0))
+          ..color = Color.fromRGBO(0, 0, 0, 0.55 * glow)
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,
@@ -842,22 +824,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.restore();
     }
     for (final entry in completedPaths.entries) {
-      if (isMornyePending) {
-        canvas.save();
-        canvas.translate(0, -entry.key);
-        canvas.clipPath(entry.value, doAntiAlias: false);
-        canvas.saveLayer(
-          entry.value.getBounds().inflate(2),
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..color = const Color.fromRGBO(255, 255, 255, 0.86),
-        );
-        highlightedPainter.paint(canvas, Offset.zero);
-        canvas.restore();
-        canvas.restore();
-      } else {
-        _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
-      }
+      _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
     }
 
     for (final (box, value, lift, feather, rtl) in partialBoxes) {
@@ -882,37 +849,10 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final shaderRect = rtl
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
-      if (isMornyePending && glowSigma > 0) {
-        final fadeOut = (1.0 - ((value - 0.78) / 0.22).clamp(0.0, 1.0));
-        final alpha = (0.52 * fadeOut).clamp(0.0, 1.0);
-        if (alpha > 0.01) {
-          final glowRect = revealRect.inflate(16);
-          canvas.save();
-          canvas.translate(0, -lift);
-          canvas.saveLayer(
-            glowRect,
-            Paint()
-              ..blendMode = BlendMode.plus
-              ..color = Color.fromRGBO(255, 255, 255, alpha)
-              ..imageFilter = ImageFilter.blur(sigmaX: 6.5, sigmaY: 6.5),
-          );
-          canvas.clipRect(revealRect);
-          highlightedPainter.paint(canvas, Offset.zero);
-          canvas.restore();
-          canvas.restore();
-        }
-      }
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
-      canvas.saveLayer(
-        revealRect,
-        isMornyePending
-            ? (Paint()
-              ..blendMode = BlendMode.plus
-              ..color = const Color.fromRGBO(255, 255, 255, 0.86))
-            : Paint(),
-      );
+      canvas.saveLayer(revealRect, Paint());
       highlightedPainter.paint(canvas, Offset.zero);
       final mask = Paint()
         ..blendMode = BlendMode.dstIn
