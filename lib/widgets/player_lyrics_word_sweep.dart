@@ -792,14 +792,27 @@ class _TimedLyricSweepPainter extends CustomPainter {
       if (glowPath != null) glows.add((glowPath, lift, glow));
     }
 
-    // Move both colors together, so a raised highlight never leaves a dim
-    // duplicate behind. Most words share the resting or completed position.
+    final isMornyePending =
+        pendingPainter.text?.style?.color == const Color(0x48FFFFFF);
     if (highlightLift > 0) {
       for (final entry in pendingPaths.entries) {
-        _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        if (isMornyePending) {
+          canvas.save();
+          canvas.translate(0, -entry.key);
+          canvas.clipPath(entry.value, doAntiAlias: false);
+          canvas.saveLayer(
+            entry.value.getBounds().inflate(4),
+            Paint()..blendMode = BlendMode.plus,
+          );
+          pendingPainter.paint(canvas, Offset.zero);
+          canvas.restore();
+          canvas.restore();
+        } else {
+          _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        }
       }
     } else {
-      if (pendingPainter.text?.style?.color == const Color(0x48FFFFFF)) {
+      if (isMornyePending) {
         canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
         pendingPainter.paint(canvas, Offset.zero);
         canvas.restore();
@@ -808,8 +821,27 @@ class _TimedLyricSweepPainter extends CustomPainter {
       }
     }
 
-    // A blurred copy of the sung letters behind them. Usually at most one
-    // held word glows, so the extra layer stays cheap.
+    // Aura BlendMode.plus estilo Apple Music Sing detras de TODAS las palabras cantadas
+    if (isMornyePending && glowSigma > 0) {
+      for (final entry in completedPaths.entries) {
+        final b = entry.value.getBounds().inflate(18);
+        canvas.save();
+        canvas.translate(0, -entry.key);
+        canvas.saveLayer(
+          b,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = const Color.fromRGBO(255, 255, 255, 0.44)
+            ..imageFilter = ImageFilter.blur(sigmaX: 6.5, sigmaY: 6.5),
+        );
+        canvas.clipPath(entry.value, doAntiAlias: false);
+        highlightedPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+        canvas.restore();
+      }
+    }
+
+    // Brillo extra en silabas sostenidas largas
     for (final (clip, lift, glow) in glows) {
       final bounds = clip.getBounds().inflate(glowSigma * 3);
       canvas.save();
@@ -818,7 +850,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
         bounds,
         Paint()
           ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.62 * glow).clamp(0.0, 1.0))
+          ..color = Color.fromRGBO(255, 255, 255, (0.68 * glow).clamp(0.0, 1.0))
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,
@@ -855,6 +887,22 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final shaderRect = rtl
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
+      if (isMornyePending && glowSigma > 0) {
+        final glowRect = revealRect.inflate(16);
+        canvas.save();
+        canvas.translate(0, -lift);
+        canvas.saveLayer(
+          glowRect,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = const Color.fromRGBO(255, 255, 255, 0.46)
+            ..imageFilter = ImageFilter.blur(sigmaX: 6.5, sigmaY: 6.5),
+        );
+        canvas.clipRect(revealRect);
+        highlightedPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+        canvas.restore();
+      }
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
