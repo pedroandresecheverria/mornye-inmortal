@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,17 +72,52 @@ class _MacosWaveMeshBackgroundState extends State<MacosWaveMeshBackground>
   Future<void> _resolveColors() async {
     final uri = widget.artUri?.toString();
     if (uri == null || uri.isEmpty) return;
-    final scheme = CoverPalette.peek(uri, Brightness.dark, neutralGrayscale: false) ??
-        await CoverPalette.resolve(uri, Brightness.dark, neutralGrayscale: false);
-    if (!mounted || scheme == null) return;
-    setState(() {
-      _colors = [
-        _boost(scheme.primary, 0, 0.28),
-        _boost(scheme.tertiary, 12, 0.34),
-        _boost(scheme.secondary, -14, 0.20),
-        _boost(scheme.primaryContainer, 24, 0.30),
-      ];
-    });
+    try {
+      final path = uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri;
+      final file = File(path);
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 24, targetHeight: 24);
+        final frame = await codec.getNextFrame();
+        final img = frame.image;
+        final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+        img.dispose();
+        if (bd != null && mounted) {
+          final px = bd.buffer.asUint8List();
+          Color bestIn(int x0, int y0, int x1, int y1, Color fallback) {
+            double bestScore = -1;
+            Color best = fallback;
+            for (int y = y0; y < y1; y++) {
+              for (int x = x0; x < x1; x++) {
+                final i = (y * 24 + x) * 4;
+                final c = Color.fromARGB(255, px[i], px[i + 1], px[i + 2]);
+                final h = HSLColor.fromColor(c);
+                if (h.lightness < 0.12 || h.lightness > 0.85) continue;
+                final score = h.saturation * (1.0 - (h.lightness - 0.48).abs());
+                if (score > bestScore) {
+                  bestScore = score;
+                  best = c;
+                }
+              }
+            }
+            return best;
+          }
+          final c1 = bestIn(0, 0, 12, 12, const Color(0xFF0E4D6E));
+          final c2 = bestIn(12, 0, 24, 14, const Color(0xFF9C6B30));
+          final c3 = bestIn(0, 12, 12, 24, const Color(0xFF0A2E46));
+          final c4 = bestIn(10, 8, 22, 22, const Color(0xFF17668C));
+          setState(() {
+            _colors = [
+              _boost(c1, 0, 0.30),
+              _boost(c2, 0, 0.32),
+              _boost(c3, 0, 0.14),
+              _boost(c4, 0, 0.28),
+            ];
+          });
+          return;
+        }
+      }
+    } catch (_) {}
   }
 
   @override

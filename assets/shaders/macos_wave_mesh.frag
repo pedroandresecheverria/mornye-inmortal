@@ -15,7 +15,7 @@ void main() {
   float aspect = uSize.x / max(uSize.y, 1.0);
   vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
 
-  float t = uTime * 0.55;
+  float t = uTime * 0.65;
 
   // Ondas cruzadas rapidas de alta definicion estilo macOS Apple Music
   float w1 = sin(p.x * 2.4 + t * 1.15 + cos(p.y * 2.1 - t * 0.85) * 1.35);
@@ -30,7 +30,9 @@ void main() {
   vec3 topMix = mix(uColor1.rgb, uColor2.rgb, m1);
   vec3 botMix = mix(uColor3.rgb, uColor4.rgb, m2);
   vec3 col = mix(topMix, botMix, smoothstep(0.08, 0.92, uv.y + w3 * 0.14));
-  col = mix(col, uColor4.rgb, m3 * 0.34);
+  col = mix(col, uColor4.rgb, m3 * 0.42);
+  float darkPocket = smoothstep(0.15, 0.95, sin(p.x * 1.6 - p.y * 1.4 + t * 0.7));
+  col *= mix(0.42, 1.08, darkPocket);
 
   // Vineteado sutil para contraste cristalino en el centro
   float dist = length(p * vec2(0.85, 1.05));
