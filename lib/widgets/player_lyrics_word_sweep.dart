@@ -842,7 +842,22 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.restore();
     }
     for (final entry in completedPaths.entries) {
-      _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
+      if (isMornyePending) {
+        canvas.save();
+        canvas.translate(0, -entry.key);
+        canvas.clipPath(entry.value, doAntiAlias: false);
+        canvas.saveLayer(
+          entry.value.getBounds().inflate(2),
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = const Color.fromRGBO(255, 255, 255, 0.86),
+        );
+        highlightedPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+        canvas.restore();
+      } else {
+        _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
+      }
     }
 
     for (final (box, value, lift, feather, rtl) in partialBoxes) {
@@ -890,7 +905,14 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
-      canvas.saveLayer(revealRect, Paint());
+      canvas.saveLayer(
+        revealRect,
+        isMornyePending
+            ? (Paint()
+              ..blendMode = BlendMode.plus
+              ..color = const Color.fromRGBO(255, 255, 255, 0.86))
+            : Paint(),
+      );
       highlightedPainter.paint(canvas, Offset.zero);
       final mask = Paint()
         ..blendMode = BlendMode.dstIn
