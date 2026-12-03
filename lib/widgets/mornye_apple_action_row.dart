@@ -478,7 +478,8 @@ class MornyeAppleTrackSwipe extends StatefulWidget {
 
 class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
     with SingleTickerProviderStateMixin {
-  static const double _leftSnap = 152.0;
+  static const double _rightSnap = 84.0;
+  static const double _leftSnap = 148.0;
   static const Color _purple = Color(0xFF5E5CE6);
   static const Color _addGray = Color(0xFFE5E7EA);
   static const Color _addBlue = Color(0xFF0A66C2);
@@ -501,9 +502,13 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
     super.dispose();
   }
 
-  void _to(double target) {
+  void _to(double target, {bool bounce = true}) {
     _anim.value = _dx;
-    _anim.animateTo(target, duration: const Duration(milliseconds: 230), curve: Curves.easeOutCubic);
+    _anim.animateTo(
+      target,
+      duration: Duration(milliseconds: bounce ? 300 : 220),
+      curve: bounce ? Curves.easeOutBack : Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -512,17 +517,18 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
-        final isFull = _dx >= w * 0.54;
+        final fullRight = _dx >= w * 0.52;
+        final fullLeft = _dx <= -w * 0.54;
         final scheme = Theme.of(context).colorScheme;
-        final moreBg = Color.lerp(scheme.surface, Colors.black, 0.12)!;
+        final moreBg = Color.lerp(scheme.surface, Colors.black, 0.14)!;
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
           onHorizontalDragStart: (_) => _anim.stop(),
           onHorizontalDragUpdate: (d) {
             var next = _dx + (d.primaryDelta ?? 0.0);
-            if (next < -_leftSnap) next = -_leftSnap + (next + _leftSnap) * 0.28;
-            if (next > w * 0.88) next = w * 0.88;
-            final fullNow = next >= w * 0.54;
+            if (next > w * 0.90) next = w * 0.90;
+            if (next < -w * 0.90) next = -w * 0.90;
+            final fullNow = next >= w * 0.52 || next <= -w * 0.54;
             if (fullNow && !_hapticFired) {
               _hapticFired = true;
               HapticFeedback.mediumImpact();
@@ -533,19 +539,25 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
           },
           onHorizontalDragEnd: (d) {
             final vx = d.primaryVelocity ?? 0.0;
-            if (_dx >= 82.0 || vx > 650) {
-              final full = isFull;
+            if (fullRight || vx > 950) {
               _hapticFired = false;
-              HapticFeedback.lightImpact();
-              widget.onQueue(full);
-              _to(0.0);
-            } else if (_dx <= -54.0 || vx < -500) {
-              _to(-_leftSnap);
+              HapticFeedback.mediumImpact();
+              widget.onQueue(true);
+              _to(0.0, bounce: false);
+            } else if (_dx >= 44.0 || vx > 360) {
+              _to(_rightSnap, bounce: true);
+            } else if (fullLeft || vx < -950) {
+              _hapticFired = false;
+              HapticFeedback.mediumImpact();
+              widget.onAddToPlaylist();
+              _to(0.0, bounce: false);
+            } else if (_dx <= -48.0 || vx < -360) {
+              _to(-_leftSnap, bounce: true);
             } else {
-              _to(0.0);
+              _to(0.0, bounce: false);
             }
           },
-          onTap: _dx.abs() > 2.0 ? () => _to(0.0) : null,
+          onTap: _dx.abs() > 2.0 ? () => _to(0.0, bounce: false) : null,
           child: ClipRect(
             child: Stack(
               children: [
@@ -553,13 +565,25 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
                   Positioned.fill(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 110),
-                        width: isFull ? w : _dx.clamp(0.0, w),
-                        color: _purple,
-                        alignment: isFull ? Alignment.center : Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: const Icon(Icons.playlist_play_rounded, color: Colors.white, size: 26),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          widget.onQueue(false);
+                          _to(0.0, bounce: false);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          curve: Curves.easeOutCubic,
+                          width: fullRight ? w : _dx.clamp(0.0, w),
+                          color: _purple,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.playlist_play_rounded,
+                            color: Colors.white,
+                            size: 26,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -569,32 +593,58 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
                       alignment: Alignment.centerRight,
                       child: SizedBox(
                         width: (-_dx).clamp(0.0, w),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 34,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () { _to(0.0); widget.onMore(); },
-                                child: Container(
-                                  color: moreBg, alignment: Alignment.center,
-                                  child: Icon(Icons.more_vert, color: scheme.onSurface.withValues(alpha: 0.92), size: 22),
+                        child: fullLeft
+                            ? Container(
+                                color: _addBlue,
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.add_rounded,
+                                  color: Colors.white,
+                                  size: 28,
                                 ),
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(
+                                    flex: 36,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        _to(0.0, bounce: false);
+                                        widget.onMore();
+                                      },
+                                      child: Container(
+                                        color: moreBg,
+                                        alignment: Alignment.center,
+                                        child: Icon(
+                                          Icons.more_vert,
+                                          color: scheme.onSurface.withValues(alpha: 0.92),
+                                          size: 22,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 64,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        _to(0.0, bounce: false);
+                                        widget.onAddToPlaylist();
+                                      },
+                                      child: Container(
+                                        color: _addGray,
+                                        alignment: Alignment.center,
+                                        child: const Icon(
+                                          Icons.add_rounded,
+                                          color: _addBlue,
+                                          size: 26,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            Expanded(
-                              flex: 66,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () { _to(0.0); widget.onAddToPlaylist(); },
-                                child: Container(
-                                  color: _addGray, alignment: Alignment.center,
-                                  child: const Icon(Icons.add, color: _addBlue, size: 26),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),
@@ -602,7 +652,10 @@ class _MornyeAppleTrackSwipeState extends State<MornyeAppleTrackSwipe>
                   offset: Offset(_dx, 0),
                   child: ColoredBox(
                     color: _dx.abs() > 0.5 ? scheme.surface : Colors.transparent,
-                    child: IgnorePointer(ignoring: _dx.abs() > 4.0, child: widget.child),
+                    child: IgnorePointer(
+                      ignoring: _dx.abs() > 4.0,
+                      child: widget.child,
+                    ),
                   ),
                 ),
               ],
