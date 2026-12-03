@@ -2217,6 +2217,89 @@ class _AccordDynamicBlendBackgroundState
   }
 }
 
+class _AppleIosMeshCache {
+  static ui.FragmentProgram? _program;
+  static bool _loading = false;
+  static final Map<int, List<Color>> _colorsCache = {};
+
+  static ui.FragmentProgram? get program {
+    if (_program == null && !_loading) {
+      _loading = true;
+      ui.FragmentProgram.fromAsset('assets/shaders/apple_ios_mesh.frag').then((p) {
+        _program = p;
+      }).catchError((_) {});
+    }
+    return _program;
+  }
+
+  static List<Color> colorsFor(ui.Image img, Color fallback) {
+    final key = img.hashCode;
+    final hit = _colorsCache[key];
+    if (hit != null) return hit;
+    final h = HSLColor.fromColor(fallback);
+    final baseHue = h.hue;
+    final baseSat = h.saturation < 0.08 ? 0.0 : h.saturation.clamp(0.42, 0.88);
+    final baseLight = h.saturation < 0.08 ? 0.16 : h.lightness.clamp(0.24, 0.46);
+    List<Color> res;
+    if (baseSat == 0.0) {
+      res = const [
+        Color(0xFF28282C),
+        Color(0xFF1C1C20),
+        Color(0xFF323236),
+        Color(0xFF161618),
+      ];
+    } else {
+      res = [
+        HSLColor.fromAHSL(1, baseHue, baseSat, baseLight).toColor(),
+        HSLColor.fromAHSL(1, (baseHue + 28) % 360, (baseSat * 1.05).clamp(0.45, 0.92), (baseLight * 1.12).clamp(0.26, 0.50)).toColor(),
+        HSLColor.fromAHSL(1, (baseHue - 32 + 360) % 360, (baseSat * 0.95).clamp(0.38, 0.86), (baseLight * 0.82).clamp(0.18, 0.38)).toColor(),
+        HSLColor.fromAHSL(1, (baseHue + 52) % 360, (baseSat * 0.90).clamp(0.35, 0.84), (baseLight * 1.05).clamp(0.22, 0.46)).toColor(),
+      ];
+    }
+    if (_colorsCache.length > 24) _colorsCache.clear();
+    _colorsCache[key] = res;
+    img.toByteData(format: ui.ImageByteFormat.rawRgba).then((bd) {
+      if (bd == null) return;
+      final px = bd.buffer.asUint8List();
+      final w = img.width;
+      final ht = img.height;
+      Color sampleQuad(int x0, int y0, int x1, int y1, Color fb) {
+        double bestScore = -1;
+        Color best = fb;
+        for (int y = y0; y < y1; y += 4) {
+          for (int x = x0; x < x1; x += 4) {
+            final i = (y * w + x) * 4;
+            if (i + 3 >= px.length) continue;
+            final c = Color.fromARGB(255, px[i], px[i + 1], px[i + 2]);
+            final ch = HSLColor.fromColor(c);
+            if (ch.lightness < 0.14 || ch.lightness > 0.84) continue;
+            final sc = ch.saturation * (1.0 - (ch.lightness - 0.46).abs());
+            if (sc > bestScore) {
+              bestScore = sc;
+              best = c;
+            }
+          }
+        }
+        final bh = HSLColor.fromColor(best);
+        if (bh.saturation < 0.08) return fb;
+        return HSLColor.fromAHSL(
+          1,
+          bh.hue,
+          (bh.saturation * 1.22).clamp(0.45, 0.92),
+          bh.lightness.clamp(0.24, 0.48),
+        ).toColor();
+      }
+      _colorsCache[key] = [
+        sampleQuad(0, 0, w ~/ 2, ht ~/ 2, res[0]),
+        sampleQuad(w ~/ 2, 0, w, ht ~/ 2, res[1]),
+        sampleQuad(0, ht ~/ 2, w ~/ 2, ht, res[2]),
+        sampleQuad(w ~/ 2, ht ~/ 2, w, ht, res[3]),
+      ];
+    }).catchError((_) {});
+    return res;
+  }
+}
+
 class _AccordBlendPainter extends CustomPainter {
   _AccordBlendPainter({
     required this.state,
@@ -2322,11 +2405,35 @@ class _AccordBlendPainter extends CustomPainter {
       );
     canvas.drawRect(bounds, ambientPaint);
 
+    final meshProg = _AppleIosMeshCache.program;
+    void drawMeshLayer(dynamic tex, double alpha) {
+      if (meshProg != null) {
+        final cols = _AppleIosMeshCache.colorsFor(tex.bg as ui.Image, deepTint);
+        final sh = meshProg.fragmentShader();
+        sh.setFloat(0, size.width);
+        sh.setFloat(1, size.height);
+        sh.setFloat(2, frameRad);
+        var idx = 3;
+        for (final c in cols) {
+          sh.setFloat(idx++, c.r);
+          sh.setFloat(idx++, c.g);
+          sh.setFloat(idx++, c.b);
+          sh.setFloat(idx++, 1.0);
+        }
+        final p = Paint()..shader = sh;
+        if (alpha < 0.999) {
+          p.color = Color.fromRGBO(255, 255, 255, alpha);
+        }
+        canvas.drawRect(bounds, p);
+      } else {
+        _drawSet(canvas, size, tex, alpha, tsRad, beRad, frameRad);
+      }
+    }
     if (prevTex != null && eased < 1.0) {
-      _drawSet(canvas, size, prevTex, 1.0, tsRad, beRad, frameRad);
+      drawMeshLayer(prevTex, 1.0);
     }
     if (currentTex != null) {
-      _drawSet(canvas, size, currentTex, eased, tsRad, beRad, frameRad);
+      drawMeshLayer(currentTex, eased);
     }
 
     final overlayAlpha = shallowBlur ? 0.36 : 0.24;

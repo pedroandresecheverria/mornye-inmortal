@@ -194,6 +194,7 @@ flutter:
 
   shaders:
     - assets/shaders/mornye_selection_mask.frag
+    - assets/shaders/apple_ios_mesh.frag
     - assets/shaders/macos_wave_mesh.frag
 
   assets:
