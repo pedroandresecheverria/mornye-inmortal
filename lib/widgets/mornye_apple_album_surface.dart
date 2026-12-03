@@ -277,7 +277,7 @@ _AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, do
   final baseL = isRed
       ? (allowLight ? 0.17 : (0.125 + avgLum * 0.025).clamp(0.12, 0.155))
       : isGreen
-      ? (allowLight ? (0.148 + avgLum * 0.025).clamp(0.145, 0.175) : (0.118 + avgLum * 0.02).clamp(0.115, 0.145))
+      ? (allowLight ? (0.195 + avgLum * 0.03).clamp(0.19, 0.23) : (0.145 + avgLum * 0.025).clamp(0.14, 0.175))
       : isTeal
       ? (allowLight ? (0.245 + avgLum * 0.035).clamp(0.24, 0.285) : (0.145 + avgLum * 0.025).clamp(0.14, 0.175))
       : isCerulean
@@ -286,10 +286,23 @@ _AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, do
             ? (allowLight ? (0.215 + avgLum * 0.035).clamp(0.21, 0.255) : (0.15 + avgLum * 0.03).clamp(0.145, 0.185))
             : (allowLight ? (0.165 + avgLum * 0.03).clamp(0.16, 0.20) : (0.118 + avgLum * 0.025).clamp(0.115, 0.148)));
 
+  if (allowLight && avgLum > 0.56) {
+    final tintLight = Color.lerp(
+      const Color(0xFFFFFFFF),
+      h.withSaturation((sat * 0.35).clamp(0.0, 0.30)).withLightness(0.95).toColor(),
+      0.22,
+    )!;
+    return (
+      top: const Color(0xFFFFFFFF),
+      bot: tintLight,
+      vibrant: Colors.black.withValues(alpha: 0.58),
+      light: true,
+    );
+  }
   final topC = h.withSaturation(sat).withLightness(baseL).toColor();
   final botC = h
       .withSaturation((sat * 0.98).clamp(0.12, 0.90))
-      .withLightness((baseL * (allowLight ? 0.60 : 0.52)).clamp(0.055, 0.19))
+      .withLightness((baseL * (allowLight ? 0.72 : 0.56)).clamp(0.065, 0.22))
       .toColor();
   final vib = Color.lerp(h.withSaturation((sat * 0.76).clamp(0.20, 0.70)).withLightness(0.78).toColor(), Colors.white, 0.42)!.withValues(alpha: 0.84);
   return (top: topC, bot: botC, vibrant: vib, light: false);
