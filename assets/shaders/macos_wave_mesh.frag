@@ -3,40 +3,54 @@
 
 uniform vec2 uSize;
 uniform float uTime;
-uniform vec4 uColor1;
-uniform vec4 uColor2;
-uniform vec4 uColor3;
-uniform vec4 uColor4;
+uniform sampler2D uTex;
 
 out vec4 fragColor;
+
+vec2 twist(vec2 uv, vec2 center, float radius, float angle) {
+  vec2 d = uv - center;
+  float dist = length(d);
+  if (dist < radius) {
+    float pct = 1.0 - (dist / radius);
+    float theta = pct * pct * angle;
+    float s = sin(theta);
+    float c = cos(theta);
+    d = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+  }
+  return center + d;
+}
+
+vec2 rot(vec2 uv, float a, float scale) {
+  vec2 p = (uv - 0.5) / scale;
+  float s = sin(a);
+  float c = cos(a);
+  return vec2(p.x * c - p.y * s, p.x * s + p.y * c) + 0.5;
+}
 
 void main() {
   vec2 uv = FlutterFragCoord().xy / uSize;
   float aspect = uSize.x / max(uSize.y, 1.0);
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  vec2 p = vec2((uv.x - 0.5) * aspect + 0.5, uv.y);
 
-  float t = uTime * 0.65;
+  float t = uTime * 0.28;
 
-  // Ondas cruzadas rapidas de alta definicion estilo macOS Apple Music
-  float w1 = sin(p.x * 2.4 + t * 1.15 + cos(p.y * 2.1 - t * 0.85) * 1.35);
-  float w2 = cos(p.y * 2.6 - t * 1.05 + sin(p.x * 1.9 + t * 0.95) * 1.35);
-  float w3 = sin((p.x - p.y) * 2.2 + t * 1.25 + w1 * 0.85);
-  float w4 = cos((p.x + p.y) * 2.0 - t * 0.90 + w2 * 0.85);
+  // Torsiones en espiral (brazos de galaxia estilo Apple Music!)
+  vec2 g1 = twist(p, vec2(0.5 + sin(t * 0.7) * 0.18, 0.5 + cos(t * 0.6) * 0.14), 1.35, 3.4);
+  vec2 g2 = twist(g1, vec2(0.5 - cos(t * 0.5) * 0.22, 0.5 + sin(t * 0.8) * 0.18), 1.15, -2.8);
 
-  float m1 = smoothstep(-1.1, 1.1, w1 * 0.6 + w3 * 0.4);
-  float m2 = smoothstep(-1.1, 1.1, w2 * 0.6 + w4 * 0.4);
-  float m3 = smoothstep(-0.9, 1.0, sin(w1 + w2 - t * 0.5));
+  // 4 capas escaladas (125%, 85%, 55%, 35%) girando en contra-rotacion
+  vec3 c1 = texture(uTex, clamp(rot(g2, t * 0.55, 1.35), 0.02, 0.98)).rgb;
+  vec3 c2 = texture(uTex, clamp(rot(g2, -t * 0.75 + 1.2, 0.95), 0.02, 0.98)).rgb;
+  vec3 c3 = texture(uTex, clamp(rot(g1, t * 0.95 + 2.4, 0.68), 0.02, 0.98)).rgb;
+  vec3 c4 = texture(uTex, clamp(rot(g2, -t * 0.45 + 3.8, 0.48), 0.02, 0.98)).rgb;
 
-  vec3 topMix = mix(uColor1.rgb, uColor2.rgb, m1);
-  vec3 botMix = mix(uColor3.rgb, uColor4.rgb, m2);
-  vec3 col = mix(topMix, botMix, smoothstep(0.08, 0.92, uv.y + w3 * 0.14));
-  col = mix(col, uColor4.rgb, m3 * 0.42);
-  float darkPocket = smoothstep(0.15, 0.95, sin(p.x * 1.6 - p.y * 1.4 + t * 0.7));
-  col *= mix(0.42, 1.08, darkPocket);
+  vec3 col = mix(c1, c2, 0.48);
+  col = mix(col, c3, 0.34);
+  col = mix(col, c4, 0.24);
 
-  // Vineteado sutil para contraste cristalino en el centro
-  float dist = length(p * vec2(0.85, 1.05));
-  col *= mix(1.04, 0.76, smoothstep(0.25, 1.15, dist));
+  // Vineteado profundo para contraste cristalino
+  float dist = length((uv - 0.5) * vec2(1.1, 1.0));
+  col *= mix(1.06, 0.58, smoothstep(0.18, 0.92, dist));
 
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
