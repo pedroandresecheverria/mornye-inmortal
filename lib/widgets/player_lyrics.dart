@@ -563,7 +563,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (!_visible) return;
     _userScrollIdleTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_visible) return;
-      setState(() => _userScrolling = false); unawaited(_maybeAutoScroll(_active));
+      _userScrolling = false;
+      unawaited(_maybeAutoScroll(_active));
     });
   }
 
@@ -1107,7 +1108,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 notification.direction != ScrollDirection.idle);
         if (dragging) {
           _stopScrollMotion();
-          final was = _userScrolling; _userScrolling = true; _userScrollIdleTimer?.cancel(); if (!was) setState(() {});
+          _userScrolling = true;
+          _userScrollIdleTimer?.cancel();
         } else if (notification is ScrollEndNotification && _userScrolling) {
           // Start the return-to-playback timeout only after the drag and its
           // momentum finish. A direction notification is not an idle event:
@@ -1241,7 +1243,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             widget.seekPreview.value != null,
             _visible,
             _rowReveal.isAnimating,
-            _userScrolling,
             ambientDirection,
           );
           if (_rowsDirty || rowInputs != _rowInputs) {
@@ -1283,7 +1284,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               final isPast = index < active;
 
               final color = mornye
-                  ? (line.isBackground ? const Color(0x56FFFFFF) : Colors.white)
+                  ? Colors.white
                   : isActive
                   ? widget.colorScheme.onSurface
                   : isPast
@@ -1361,8 +1362,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               255,
                               255,
                               line.isBackground
-                                  ? 0.20
-                                  : (_userScrolling ? 0.42 : 0.24),
+                                  ? 0.22
+                                  : (_userScrolling ? 0.44 : 0.26),
                             ),
                         )
                       : baseLyricStyle.copyWith(color: color),
@@ -1404,7 +1405,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                           .abs();
                 // Nearby lines need visible defocus at the larger lyric size;
                 // progressively soften lines further from the current one.
-                final sigma = line.isBackground || !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
+                final sigma = !blurLyrics || isActive || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
                           (active < 0
@@ -1461,8 +1462,20 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               ),
                             );
                           },
-                    child: AnimatedOpacity(
-                        opacity: mornye ? (line.isBackground ? ((isActive || index == _active + 1) ? 1.0 : 0.0) : 1.0)
+                    child: AnimatedScale(
+                      // Focus changes paint scale, never font metrics or
+                      // wrapping shared by the plain and word-timed line.
+                      scale: isActive ? 1.0 : 0.96,
+                      alignment:
+                          (textAlign == TextAlign.end
+                                  ? AlignmentDirectional.centerEnd
+                                  : AlignmentDirectional.centerStart)
+                              .resolve(lineDirection),
+                      duration: motion,
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: mornye
+                            ? (isActive || highContrast ? 1 : 0.48)
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same
@@ -1472,6 +1485,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                             : Curves.easeInOutCubic,
                         child: content,
                       ),
+                    ),
                   ),
                 ),
               );
