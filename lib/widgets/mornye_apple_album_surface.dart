@@ -414,7 +414,7 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: _pal.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
-      child: return AnnotatedRegion<SystemUiOverlayStyle>(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: _pal.light
           ? SystemUiOverlayStyle.dark
           : SystemUiOverlayStyle.light,
