@@ -1456,19 +1456,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               .resolve(lineDirection),
                       duration: motion,
                       curve: Curves.easeOutCubic,
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: isActive ? 1.0 : 0.92),
-                        duration: const Duration(milliseconds: 520),
-                        curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                        builder: (context, scaleVal, child) => Transform.scale(
-                          scale: mornye ? scaleVal : 1.0,
-                          alignment: textAlign == TextAlign.center
-                              ? Alignment.center
-                              : AlignmentDirectional.centerStart,
-                          child: child,
-                        ),
-                        child: AnimatedOpacity(
-                          opacity: mornye
+                      child: AnimatedOpacity(
+                        opacity: mornye
                             ? (isActive || highContrast ? 1.0 : (_userScrolling ? 0.52 : (line.isBackground ? 0.58 : 0.34)))
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
@@ -1478,7 +1467,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                             ? Curves.easeOutCubic
                             : Curves.easeInOutCubic,
                         child: content,
-                      ),
                       ),
                     ),
                   ),
