@@ -234,7 +234,7 @@ class _WordHighlightedLyricLineState
   /// position plus the time a frame takes to reach the screen.
   Duration _currentPosition() {
     final position = _audioPosition();
-    return _advancing ? position + (_displayLead + const Duration(milliseconds: 140)) * _speed : position;
+    return _advancing ? position + (_displayLead + const Duration(milliseconds: 240)) * _speed : position;
   }
 
   void _previewChanged() {
@@ -669,8 +669,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
               highlightLift: widget.liftEnabled
-                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.068)
-                        .clamp(0.0, 2.5)
+                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.014).clamp(0.0, 0.42)
                   : 0,
               glowSigma: widget.liftEnabled && widget.glowEnabled
                   ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
@@ -819,7 +818,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
         bounds,
         Paint()
           ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.76 * glow).clamp(0.0, 1.0))
+          ..color = Color.fromRGBO(255, 255, 255, (0.62 * glow).clamp(0.0, 1.0))
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,

@@ -250,7 +250,7 @@ class MornyeGlass extends ConsumerWidget {
                     ? Color.lerp(const Color(0xFF242424), richT, 0.58)!
                     : Color.lerp(const Color(0xFFEBEBEB), richT, 0.45)!)
               : (dark ? const Color(0xFF242424) : const Color(0xFFEBEBEB)));
-      tint = menuBase.withValues(alpha: 0.88);
+      tint = menuBase.withValues(alpha: 0.68);
     } else if (translucent) {
       final sBg = Theme.of(context).scaffoldBackgroundColor; final hasAlb = sBg != Colors.black && sBg != const Color(0xFF000000) && sBg != const Color(0xFF121212) && sBg != Colors.white && sBg != Colors.transparent; final artworkTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? (hasAlb ? sBg : null);
       var tintSource =
