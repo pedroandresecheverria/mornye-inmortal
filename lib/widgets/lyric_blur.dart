@@ -20,13 +20,11 @@ class LyricBlur extends StatelessWidget {
     super.key,
     required this.sigma,
     required this.settled,
-    this.plusAlpha = 1.0,
     required this.child,
   });
 
   final double sigma;
   final bool settled;
-  final double plusAlpha;
   final Widget child;
 
   /// The [AnimatedSwitcher] fade for content under a [LyricBlur]. The fade
@@ -40,35 +38,33 @@ class LyricBlur extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => _BlurSnapshot(
-    sigma: sigma,
-    settled: settled,
-    plusAlpha: plusAlpha,
-    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-    source: child,
-    child: child,
+  Widget build(BuildContext context) => ImageFiltered(
+    enabled: sigma > 0 && !settled,
+    imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+    child: _BlurSnapshot(
+      sigma: settled ? sigma : 0,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      source: child,
+      child: child,
+    ),
   );
 }
 
 class _BlurSnapshot extends SingleChildRenderObjectWidget {
   const _BlurSnapshot({
     required this.sigma,
-    required this.settled,
-    required this.plusAlpha,
     required this.devicePixelRatio,
     required this.source,
     required super.child,
   });
 
   final double sigma;
-  final bool settled;
-  final double plusAlpha;
   final double devicePixelRatio;
   final Widget source;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      RenderLyricBlurSnapshot(sigma, settled, plusAlpha, devicePixelRatio, source);
+      RenderLyricBlurSnapshot(sigma, devicePixelRatio, source);
 
   @override
   void updateRenderObject(
@@ -76,8 +72,6 @@ class _BlurSnapshot extends SingleChildRenderObjectWidget {
     RenderLyricBlurSnapshot renderObject,
   ) => renderObject
     ..sigma = sigma
-    ..settled = settled
-    ..plusAlpha = plusAlpha
     ..devicePixelRatio = devicePixelRatio
     ..source = source;
 }
@@ -87,9 +81,7 @@ class _BlurSnapshot extends SingleChildRenderObjectWidget {
 /// boundary.
 class RenderLyricBlurSnapshot extends RenderProxyBox
     with WidgetsBindingObserver {
-  RenderLyricBlurSnapshot(this._sigma, this._settled, this._plusAlpha, this._devicePixelRatio, this._source);
-  bool _settled; set settled(bool v) { if (v != _settled) { _settled = v; markNeedsPaint(); } }
-  double _plusAlpha; set plusAlpha(double v) { if ((v - _plusAlpha).abs() > 0.002) { _plusAlpha = v; super.markNeedsPaint(); } }
+  RenderLyricBlurSnapshot(this._sigma, this._devicePixelRatio, this._source);
 
   double _sigma;
   set sigma(double value) {
@@ -141,13 +133,11 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child == null) return;
-    final usePlus = _plusAlpha < 0.995;
-    if (_sigma == 0) {
-      _live.layer = null; _disposeSnapshot();
-      if (!usePlus) { super.paint(context, offset); return; }
-      context.canvas.saveLayer((offset & size).inflate(4), Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, _plusAlpha.clamp(0.0, 1.0)));
-      super.paint(context, offset); context.canvas.restore(); return;
+    if (_sigma == 0 || child == null) {
+      _live.layer = null;
+      _disposeSnapshot();
+      super.paint(context, offset);
+      return;
     }
     // A Gaussian blur fades out within three sigma of the text. Whole device
     // pixels keep the image on the same pixel grid as the live blur.
@@ -160,16 +150,14 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
       _snapshot = live.toImageSync(bounds, pixelRatio: _devicePixelRatio);
       _live.layer = null;
     }
-    if (_settled && _snapshot != null) {
-      final p = Paint()..filterQuality = FilterQuality.low;
-      if (usePlus) { p.blendMode = BlendMode.plus; p.color = Color.fromRGBO(255, 255, 255, _plusAlpha.clamp(0.0, 1.0)); }
-      context.canvas.drawImageRect(_snapshot!, Offset.zero & bounds.size * _devicePixelRatio, bounds, p);
+    if (_snapshot case final snapshot?) {
+      context.canvas.drawImageRect(
+        snapshot,
+        Offset.zero & bounds.size * _devicePixelRatio,
+        bounds,
+        Paint()..filterQuality = FilterQuality.low,
+      );
       return;
-    }
-    if (!_settled) {
-      final p = Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: _sigma, sigmaY: _sigma);
-      if (usePlus) { p.blendMode = BlendMode.plus; p.color = Color.fromRGBO(255, 255, 255, _plusAlpha.clamp(0.0, 1.0)); }
-      context.canvas.saveLayer(bounds, p); super.paint(context, offset); context.canvas.restore(); return;
     }
     final layer = _live.layer ??= ImageFilterLayer();
     layer.imageFilter = ui.ImageFilter.blur(sigmaX: _sigma, sigmaY: _sigma);

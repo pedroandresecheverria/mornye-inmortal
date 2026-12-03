@@ -415,13 +415,31 @@ class _LyricsOptionsButtonState extends ConsumerState<LyricsOptionsButton> {
         if (painter.width + 80 > menuWidth) menuWidth = painter.width + 80;
         painter.dispose();
       }
+      final activeTheme = Theme.of(context);
+      final activeMornye = activeTheme.extension<MornyeTheme>();
+      final activeChrome = Color.alphaBlend(
+        widget.colorScheme.primary.withValues(alpha: 0.24),
+        widget.colorScheme.surface,
+      );
+      final tintedMenuTheme = activeTheme.copyWith(
+        colorScheme: widget.colorScheme,
+        extensions: [
+          ...activeTheme.extensions.values.where((e) => e is! MornyeTheme),
+          if (activeMornye != null)
+            activeMornye.copyWith(chromeSurface: activeChrome)
+          else
+            MornyeTheme(chromeSurface: activeChrome),
+        ],
+      );
       action = context.isMornye
           ? await showMornyeContextMenu<String>(
               context: buttonContext,
               anchor: anchor,
               preferAbove: true,
               maxWidth: menuWidth,
-              builder: (menuContext) => MornyeContextMenu(
+              builder: (menuContext) => Theme(
+                data: tintedMenuTheme,
+                child: MornyeContextMenu(
                 dense: true,
                 groups: [
                   [
@@ -433,6 +451,7 @@ class _LyricsOptionsButtonState extends ConsumerState<LyricsOptionsButton> {
                       ),
                   ],
                 ],
+              ),
               ),
             )
           : await showMenu<String>(

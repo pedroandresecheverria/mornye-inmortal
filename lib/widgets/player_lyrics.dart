@@ -563,7 +563,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (!_visible) return;
     _userScrollIdleTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_visible) return;
-      setState(() => _userScrolling = false); unawaited(_maybeAutoScroll(_active));
+      _userScrolling = false;
+      unawaited(_maybeAutoScroll(_active));
     });
   }
 
@@ -1107,7 +1108,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 notification.direction != ScrollDirection.idle);
         if (dragging) {
           _stopScrollMotion();
-          final was = _userScrolling; _userScrolling = true; _userScrollIdleTimer?.cancel(); if (!was) setState(() {});
+          _userScrolling = true;
+          _userScrollIdleTimer?.cancel();
         } else if (notification is ScrollEndNotification && _userScrolling) {
           // Start the return-to-playback timeout only after the drag and its
           // momentum finish. A direction notification is not an idle event:
@@ -1241,7 +1243,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             widget.seekPreview.value != null,
             _visible,
             _rowReveal.isAnimating,
-            _userScrolling,
             ambientDirection,
           );
           if (_rowsDirty || rowInputs != _rowInputs) {
@@ -1388,7 +1389,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                           .abs();
                 // Nearby lines need visible defocus at the larger lyric size;
                 // progressively soften lines further from the current one.
-                final sigma = !blurLyrics || _userScrolling || isActive || (!line.isBackground && leadIndex == activeLead)
+                final sigma = !blurLyrics || isActive || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
                           (active < 0
@@ -1398,22 +1399,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               : distance == 2
                               ? 3.6
                               : 4.8);
-                final targetPlus = highContrast
-                    ? 1.0
-                    : (isActive
-                          ? (line.isBackground ? 0.34 : 1.0)
-                          : (_userScrolling
-                                ? (line.isBackground ? 0.32 : 0.48)
-                                : (line.isBackground ? 0.18 : 0.25)));
-                content = TweenAnimationBuilder<Offset>(
-                  tween: Tween(end: Offset(sigma, targetPlus)),
+                content = TweenAnimationBuilder<double>(
+                  tween: Tween(end: sigma),
                   duration: motion,
                   curve: Curves.easeInOutCubic,
                   child: content,
-                  builder: (context, val, child) => LyricBlur(
-                    sigma: val.dx,
-                    settled: (val.dx - sigma).abs() < 0.01,
-                    plusAlpha: val.dy,
+                  builder: (context, value, child) => LyricBlur(
+                    sigma: value,
+                    settled: value == sigma,
                     child: child!,
                   ),
                 );
@@ -1466,7 +1459,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       curve: Curves.easeOutCubic,
                       child: AnimatedOpacity(
                         opacity: mornye
-                            ? 1.0
+                            ? (isActive || highContrast ? 1 : 0.48)
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same

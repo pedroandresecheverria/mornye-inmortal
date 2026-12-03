@@ -22,6 +22,7 @@ import 'package:mornye/utils/int_utils.dart';
 import 'package:mornye/utils/string_utils.dart';
 import 'package:mornye/utils/usb_output_status_label.dart';
 import 'package:mornye/widgets/app_bottom_sheet.dart';
+import 'package:mornye/widgets/mornye_chrome.dart';
 import 'package:mornye/widgets/app_icon.dart';
 import 'package:mornye/widgets/audio_analysis_widget.dart';
 import 'package:mornye/widgets/expressive_button.dart';
@@ -37,11 +38,22 @@ Future<void> showAudioInfoSheet(
   Map<String, String> linkSources = const {},
 }) {
   unawaited(metadata.ensureFileMetadata());
+  final scheme = Theme.of(context).colorScheme;
+  final sheetTint = Color.alphaBlend(
+    scheme.primary.withValues(alpha: 0.14),
+    scheme.surfaceContainerLowest,
+  );
   return showAppModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    builder: (context) => AppScrollableSheet(
+    mornyeGlass: false,
+    builder: (context) => MornyeGlassPanel.overlay(
+      blurEnabled: false,
+      samplesBackdrop: false,
+      tintColor: sheetTint,
+      tintOpacity: 0.96,
+      child: AppScrollableSheet(
       builder: (context, controller) => ListenableBuilder(
         listenable: metadata,
         builder: (context, child) => AppBottomSheet(
@@ -54,6 +66,7 @@ Future<void> showAudioInfoSheet(
           controller: controller,
           linkSources: linkSources,
         ),
+      ),
       ),
     ),
   );
