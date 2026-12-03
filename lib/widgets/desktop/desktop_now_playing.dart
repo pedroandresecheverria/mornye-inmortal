@@ -1,4 +1,3 @@
-final ValueNotifier<bool> _appleCinemaCleanMode = ValueNotifier<bool>(false);
 import 'package:mornye/widgets/desktop/macos_wave_mesh_background.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -51,6 +50,8 @@ import 'package:share_plus/share_plus.dart';
 /// panel the cover column
 /// stands alone in the middle. Close or Escape return to the shell
 /// ([desktopNowPlayingOpen]).
+final ValueNotifier<bool> _appleCinemaCleanMode = ValueNotifier<bool>(false);
+
 class DesktopNowPlaying extends ConsumerStatefulWidget {
   const DesktopNowPlaying({super.key, this.metadataControllerFactory});
 
