@@ -77,8 +77,8 @@ Future<_AlbumPal> _sampleCoverPalette(
       if (lum > 0.82) borderWhite++;
     }
   }
-  final margin = (borderN > 0 && borderWhite / borderN > 0.22)
-      ? (side * 0.14).floor()
+  final margin = (borderN > 0 && borderWhite / borderN > 0.68)
+      ? (side * 0.06).floor()
       : 0;
   final areaBins = List<double>.filled(36, 0.0),
       br = List<double>.filled(36, 0.0),
@@ -147,8 +147,8 @@ Future<_AlbumPal> _sampleCoverPalette(
     cB += bb[nb];
   }
   late final _AlbumPal res;
-  if (colorShare < 0.16) {
-    if (allowLight && (lightShare > 0.38 || avgLum > 0.45)) {
+  if (colorShare < 0.045) {
+    if (allowLight && lightShare > 0.76 && avgLum > 0.68) {
       final lTop = (0.83 + (avgLum - 0.44).clamp(0.0, 0.36) * 0.40).clamp(
         0.85,
         0.97,
@@ -211,7 +211,7 @@ Future<_AlbumPal> _sampleCoverPalette(
         )!.withValues(alpha: 0.74),
         light: true,
       );
-    } else if (allowLight && lightShare > 0.68 && colorShare < 0.14 && bgH.saturation < 0.06) {
+    } else if (false && allowLight) {
       final lTop = (0.85 + (avgLum - 0.45).clamp(0.0, 0.35) * 0.34).clamp(
         0.86,
         0.97,
@@ -222,7 +222,7 @@ Future<_AlbumPal> _sampleCoverPalette(
         vibrant: const Color(0x8C000000),
         light: true,
       );
-    } else if (allowLight && hasVibrant && avgLum > 0.40 && (domH.hue >= 34 && domH.hue <= 72)) {
+    } else if (false && allowLight && hasVibrant) {
       final sat = (domH.saturation * 0.72).clamp(0.42, 0.64);
       res = (
         top: domH.withSaturation(sat).withLightness(0.62).toColor(),
@@ -255,7 +255,7 @@ _AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, do
   var h = HSLColor.fromColor(Color.from(alpha: 1, red: fR * blend + aR * (1 - blend), green: fG * blend + aG * (1 - blend), blue: fB * blend + aB * (1 - blend)));
 
   // Mono real -> gris puro sin tinte celeste
-  if (colorShare < 0.14 || h.saturation < 0.08) {
+  if (colorShare < 0.045 || h.saturation < 0.05) {
     return (top: const Color(0xFF181818), bot: const Color(0xFF101010), vibrant: const Color(0xA8FFFFFF), light: false);
   }
 

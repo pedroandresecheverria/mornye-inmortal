@@ -28,7 +28,7 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
   final _pulse = DecorativePhase(const Duration(milliseconds: 2500));
   late final _exitCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 110),
+    duration: const Duration(milliseconds: 180),
   );
 
   @override
@@ -43,9 +43,9 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     final Duration pos = widget.position ?? ref.watch(playbackPositionProvider);
     final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
     final remMs = (widget.end - pos).inMilliseconds;
-    if (widget.position == null && remMs <= 80) {
+    if (widget.position == null && remMs <= 160) {
       if (!_exitCtrl.isAnimating && _exitCtrl.value == 0.0) _exitCtrl.forward();
-    } else if (_exitCtrl.value > 0.0 && remMs > 240) {
+    } else if (_exitCtrl.value > 0.0 && remMs > 300) {
       _exitCtrl.value = 0.0;
     }
     final reduce = MediaQuery.disableAnimationsOf(context);
@@ -70,29 +70,21 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
           animation: Listenable.merge([_pulse, _exitCtrl]),
           builder: (context, _) {
             final exitT = Curves.easeInCubic.transform(_exitCtrl.value);
-            if (exitT >= 0.995) return const SizedBox(width: 54, height: 15);
-            final breathe = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
-            // Tamaño real (11.5px), crecimiento sutil 20% menor (0.94 -> 1.08) clavado en su centro!
-            final dotScale = (0.94 + 0.14 * breathe) * (1.0 - exitT);
-            return Opacity(
-              opacity: (1.0 - exitT).clamp(0.0, 1.0),
+            if (exitT >= 0.995) return const SizedBox(width: 44, height: 14);
+            final br = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
+            final groupScale = (0.94 + 0.14 * br) * (1.0 - 0.55 * exitT);
+            final fadeMul = (1.0 - exitT).clamp(0.0, 1.0);
+            return Transform.scale(
+              alignment: Alignment.center,
+              scale: groupScale,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 9.5),
-                    SizedBox.square(
-                      dimension: 13.5,
-                      child: Center(
-                        child: Transform.scale(
-                          alignment: Alignment.center,
-                          scale: dotScale,
-                          child: CustomPaint(
-                            size: const Size(11.5, 11.5),
-                            painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
-                          ),
-                        ),
-                      ),
+                    if (i > 0) const SizedBox(width: 5.5),
+                    CustomPaint(
+                      size: const Size(10.5, 10.5),
+                      painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), fadeMul, mornye),
                     ),
                   ],
                 ],
@@ -106,21 +98,22 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
 }
 
 class _DotP extends CustomPainter {
-  const _DotP(this.fill, this.color, this.plus);
+  const _DotP(this.fill, this.fade, this.plus);
   final double fill;
-  final Color color;
+  final double fade;
   final bool plus;
   @override
   void paint(Canvas c, Size s) {
+    final a = ((0.28 + 0.72 * Curves.easeOut.transform(fill)) * fade).clamp(0.0, 1.0);
     c.drawCircle(
       s.center(Offset.zero),
       s.width * 0.5,
       Paint()
         ..isAntiAlias = true
-        ..blendMode = (plus && fill < 0.95) ? BlendMode.plus : BlendMode.srcOver
-        ..color = color.withValues(alpha: 0.28 + 0.72 * Curves.easeOut.transform(fill)),
+        ..blendMode = (plus && fill < 0.96) ? BlendMode.plus : BlendMode.srcOver
+        ..color = Colors.white.withValues(alpha: a),
     );
   }
   @override
-  bool shouldRepaint(covariant _DotP o) => o.fill != fill || o.color != color || o.plus != plus;
+  bool shouldRepaint(covariant _DotP o) => o.fill != fill || o.fade != fade || o.plus != plus;
 }

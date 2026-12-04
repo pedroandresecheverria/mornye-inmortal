@@ -1362,6 +1362,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 );
               }
 
+              final useRowPlus = mornye && (!isActive || line.isBackground) && !highContrast;
+              final rowPlusAlpha = line.isBackground
+                  ? (isActive ? 0.50 : (index == _active + 1 ? 0.28 : 0.0))
+                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : 0.36));
               final timed =
                   isActive &&
                   (line.hasWordTiming || line.romanizationWords.isNotEmpty);
@@ -1389,9 +1393,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                     context,
                     background: line.isBackground,
                   ).copyWith(
-                    color: mornye && (!isActive || line.isBackground) && !highContrast ? null : (mornye && isActive ? Colors.white : color),
-                    foreground: mornye && (!isActive || line.isBackground) && !highContrast
-                        ? (Paint()..blendMode = BlendMode.plus..color = Colors.white)
+                    color: useRowPlus ? null : (mornye && isActive ? Colors.white : color),
+                    foreground: useRowPlus
+                        ? (Paint()..blendMode = BlendMode.plus..color = Colors.white.withValues(alpha: rowPlusAlpha))
                         : null,
                   ),
                 );
@@ -1450,7 +1454,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   builder: (context, value, child) => LyricBlur(
                     sigma: value,
                     settled: value == sigma && value > 0.25,
-                    blendPlus: mornye && (!isActive || line.isBackground) && !highContrast,
+                    blendPlus: useRowPlus,
                     child: child!,
                   ),
                 );
@@ -1503,7 +1507,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       curve: Curves.easeOutCubic,
                       child: AnimatedOpacity(
                         opacity: mornye
-                            ? (line.isBackground ? (isActive ? 0.52 : (index == _active + 1 ? 0.30 : 0.0)) : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.56 : 0.36)))
+                            ? (rowPlusAlpha <= 0.001 ? 0.0 : (useRowPlus ? 1.0 : rowPlusAlpha))
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same
