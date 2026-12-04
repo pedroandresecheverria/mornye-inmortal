@@ -79,7 +79,7 @@ class _WordHighlightedLyricLineState
 
   late Duration _anchorPosition;
   Duration _anchorElapsed = Duration.zero;
-  bool _playing = widget.liftEnabled && widget.glowEnabled;
+  bool _playing = false;
   bool _loading = false;
   double _speed = 1;
 
