@@ -596,9 +596,21 @@ class MornyeContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final liveNP = mornyeNowPlayingLiveTint.value;
+    final alb = mornyeActiveAlbumTint.value;
+    final liveNP = alb != null ? null : mornyeNowPlayingLiveTint.value;
     Color? richPopupTint;
-    if (liveNP != null) {
+    if (alb != null) {
+      final ah = HSLColor.fromColor(alb.color);
+      richPopupTint = alb.light
+          ? alb.color
+          : Color.alphaBlend(
+              (ah.saturation < 0.06
+                      ? const Color(0xFF26262A)
+                      : ah.withSaturation((ah.saturation * 1.25).clamp(0.38, 0.85)).withLightness(0.24).toColor())
+                  .withValues(alpha: 0.86),
+              const Color(0xFF141418),
+            );
+    } else if (liveNP != null) {
       final h = HSLColor.fromColor(liveNP);
       final satC = h.saturation < 0.06
           ? const Color(0xFF242428)
@@ -607,7 +619,6 @@ class MornyeContextMenu extends StatelessWidget {
     } else {
       richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
     }
-    final alb = richPopupTint != null ? null : mornyeActiveAlbumTint.value;
     final theme = MornyeTheme.fromContext(
       context,
       brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : Brightness.dark,

@@ -193,7 +193,7 @@ Future<_AlbumPal> _sampleCoverPalette(
     final domH = wSum > 0 ? HSLColor.fromColor(Color.from(alpha: 1, red: cR / wSum, green: cG / wSum, blue: cB / wSum)) : const HSLColor.fromAHSL(1, 0, 0, 0);
     final hasVibrant = colorShare >= 0.30 && domH.saturation >= 0.32;
     final isCoolOrMintPastel = !hasVibrant && bgH.hue >= 85 && bgH.hue <= 255 && bgH.saturation >= 0.07 && bgH.saturation < 0.22;
-    if (allowLight && lightShare > 0.54 && isCoolOrMintPastel) {
+    if (false && allowLight && lightShare > 0.54 && isCoolOrMintPastel) {
       final sat = (bgH.saturation * 1.38).clamp(0.24, 0.48);
       final tl = bgH.lightness.clamp(0.75, 0.84);
       final topC = bgH.withSaturation(sat).withLightness(tl).toColor();
@@ -211,7 +211,7 @@ Future<_AlbumPal> _sampleCoverPalette(
         )!.withValues(alpha: 0.74),
         light: true,
       );
-    } else if (allowLight && lightShare > 0.56 && bgH.saturation < 0.07) {
+    } else if (allowLight && lightShare > 0.68 && colorShare < 0.14 && bgH.saturation < 0.06) {
       final lTop = (0.85 + (avgLum - 0.45).clamp(0.0, 0.35) * 0.34).clamp(
         0.86,
         0.97,

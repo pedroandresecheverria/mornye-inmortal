@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mornye/l10n/l10n.dart';
@@ -16,9 +15,7 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
     required this.color,
     this.position,
   });
-
-  final Duration start;
-  final Duration end;
+  final Duration start, end;
   final Color color;
   final Duration? position;
 
@@ -26,61 +23,61 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
   ConsumerState<LyricGapIndicator> createState() => _LyricGapIndicatorState();
 }
 
-class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator> {
+class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
+    with SingleTickerProviderStateMixin {
   final _pulse = DecorativePhase(const Duration(milliseconds: 2800));
+  late final _exitCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
 
   @override
   void dispose() {
     _pulse.dispose();
+    _exitCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final Duration position =
-        widget.position ?? ref.watch(playbackPositionProvider);
-    final progress = syncedLyricSegmentProgress(
-      position: position,
-      start: widget.start,
-      end: widget.end,
-    );
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final animate =
-        ref.watch(playbackPlayingProvider) &&
+    final pos = widget.position ?? ref.watch(playbackPositionProvider);
+    final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
+    final remMs = (widget.end - pos).inMilliseconds;
+    if (widget.position == null && (remMs <= 280 || progress >= 0.92)) {
+      if (!_exitCtrl.isAnimating && _exitCtrl.value == 0.0) _exitCtrl.forward();
+    } else if (_exitCtrl.value > 0.0 && remMs > 450) {
+      _exitCtrl.value = 0.0;
+    }
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final animate = ref.watch(playbackPlayingProvider) &&
         !ref.watch(playbackLoadingProvider) &&
-        !reduceMotion &&
+        !reduce &&
         widget.position == null &&
-        position >= widget.start &&
-        position < widget.end;
-    if (animate && TickerMode.valuesOf(context).enabled) {
+        pos >= widget.start &&
+        pos < widget.end;
+    if (animate && TickerMode.valuesOf(context).enabled && _exitCtrl.value < 1.0) {
       _pulse.start();
     } else {
       _pulse.stop();
     }
     final mornye = context.isMornye;
-
-    final collapseRaw = ((progress - 0.90) / 0.10).clamp(0.0, 1.0);
-    final collapse = Curves.easeInBack.transform(collapseRaw).clamp(0.0, 1.25);
-    final endScale = (1.0 - Curves.easeInCubic.transform(collapseRaw)).clamp(0.0, 1.0);
     const stepX = 20.0;
-
     return Semantics(
       label: context.l10n.nowPlayingInstrumental,
       value: '${(progress * 100).round()}%',
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: AnimatedBuilder(
-          animation: _pulse,
+          animation: Listenable.merge([_pulse, _exitCtrl]),
           builder: (context, _) {
-            final breathe = (reduceMotion || widget.position != null || !animate)
-                ? 0.0
-                : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
-            final groupScale = (0.96 + 0.13 * breathe) * (0.35 + 0.65 * endScale);
+            final exitT = Curves.easeOutCubic.transform(_exitCtrl.value);
+            if (exitT >= 0.995) return const SizedBox(width: 51, height: 14);
+            final br = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
             return Opacity(
-              opacity: endScale,
+              opacity: (1.0 - exitT).clamp(0.0, 1.0),
               child: Transform.scale(
                 alignment: Alignment.centerLeft,
-                scale: groupScale,
+                scale: (0.96 + 0.12 * br) * (1.0 - 0.45 * exitT),
                 child: SizedBox(
                   width: 51,
                   height: 14,
@@ -88,19 +85,12 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator> {
                     clipBehavior: Clip.none,
                     alignment: Alignment.centerLeft,
                     children: [
-                      for (var index = 0; index < 3; index++)
+                      for (var i = 0; i < 3; i++)
                         Transform.translate(
-                          offset: Offset(
-                            (index * stepX) + ((1 - index) * stepX * collapse.clamp(0.0, 1.0)),
-                            0,
-                          ),
+                          offset: Offset((i * stepX) + ((1 - i) * stepX * exitT), 0),
                           child: CustomPaint(
                             size: const Size(11, 11),
-                            painter: _AppleGapDotPainter(
-                              fill: ((progress / 0.90) * 3 - index).clamp(0.0, 1.0),
-                              color: widget.color,
-                              blendPlus: mornye,
-                            ),
+                            painter: _DotP(((progress / 0.92) * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
                           ),
                         ),
                     ],
@@ -115,28 +105,22 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator> {
   }
 }
 
-class _AppleGapDotPainter extends CustomPainter {
-  const _AppleGapDotPainter({
-    required this.fill,
-    required this.color,
-    required this.blendPlus,
-  });
-
+class _DotP extends CustomPainter {
+  const _DotP(this.fill, this.color, this.plus);
   final double fill;
   final Color color;
-  final bool blendPlus;
-
+  final bool plus;
   @override
-  void paint(Canvas canvas, Size size) {
-    final alpha = 0.26 + 0.74 * Curves.easeOut.transform(fill);
-    final p = Paint()
-      ..isAntiAlias = true
-      ..blendMode = (blendPlus && fill < 0.95) ? BlendMode.plus : BlendMode.srcOver
-      ..color = color.withValues(alpha: alpha);
-    canvas.drawCircle(size.center(Offset.zero), size.width * 0.5, p);
+  void paint(Canvas c, Size s) {
+    c.drawCircle(
+      s.center(Offset.zero),
+      s.width * 0.5,
+      Paint()
+        ..isAntiAlias = true
+        ..blendMode = (plus && fill < 0.95) ? BlendMode.plus : BlendMode.srcOver
+        ..color = color.withValues(alpha: 0.26 + 0.74 * Curves.easeOut.transform(fill)),
+    );
   }
-
   @override
-  bool shouldRepaint(covariant _AppleGapDotPainter old) =>
-      old.fill != fill || old.color != color || old.blendPlus != blendPlus;
+  bool shouldRepaint(covariant _DotP o) => o.fill != fill || o.color != color || o.plus != plus;
 }
