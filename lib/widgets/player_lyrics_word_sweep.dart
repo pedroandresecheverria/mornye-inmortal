@@ -669,7 +669,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               repaint: widget.repaint,
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
-              highlightLift: widget.liftEnabled ? (isBg ? 0.9 : 1.55) : 0.0,
+              highlightLift: widget.liftEnabled ? (widget.pendingColor == const Color(0x2EFFFFFF) ? 0.9 : 1.55) : 0.0,
               glowSigma: widget.glowEnabled ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24 : 0.0,
             ),
           ),

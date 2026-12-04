@@ -1,5 +1,4 @@
 import 'package:mornye/screens/now_playing_screen.dart' show mornyeNowPlayingLiveTint;
-import 'package:mornye/utils/page_transitions.dart' show NowPlayingRoute;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -597,7 +596,7 @@ class MornyeContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inNowPlaying = ModalRoute.of(context) is NowPlayingRoute;
+    final inNowPlaying = ModalRoute.of(context)?.runtimeType.toString() == 'NowPlayingRoute';
     final liveNP = inNowPlaying ? mornyeNowPlayingLiveTint.value : null;
     final alb = inNowPlaying ? null : mornyeActiveAlbumTint.value;
     Color? richPopupTint;
