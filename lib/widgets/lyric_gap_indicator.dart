@@ -40,7 +40,7 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final pos = widget.position ?? ref.watch(playbackPositionProvider);
+    final Duration pos = widget.position ?? ref.watch(playbackPositionProvider);
     final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
     final remMs = (widget.end - pos).inMilliseconds;
     if (widget.position == null && (remMs <= 310 || progress >= 0.93)) {
