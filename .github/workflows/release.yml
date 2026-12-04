@@ -148,6 +148,7 @@ jobs:
         run: dart scripts/prepare_flutter_sdk.dart
 
       - name: Generate app icons
+        run: dart run flutter_launcher_icons
 
       - name: Build release APKs
         env:
@@ -324,6 +325,7 @@ jobs:
             done
 
       - name: Generate app icons
+        run: dart run flutter_launcher_icons
 
       - name: Configure Rust application pods
         working-directory: ios
