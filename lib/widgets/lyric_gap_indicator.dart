@@ -25,10 +25,10 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
 
 class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     with SingleTickerProviderStateMixin {
-  final _pulse = DecorativePhase(const Duration(milliseconds: 2600));
+  final _pulse = DecorativePhase(const Duration(milliseconds: 2500));
   late final _exitCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 260),
+    duration: const Duration(milliseconds: 110),
   );
 
   @override
@@ -43,9 +43,9 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     final Duration pos = widget.position ?? ref.watch(playbackPositionProvider);
     final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
     final remMs = (widget.end - pos).inMilliseconds;
-    if (widget.position == null && (remMs <= 310 || progress >= 0.93)) {
+    if (widget.position == null && remMs <= 80) {
       if (!_exitCtrl.isAnimating && _exitCtrl.value == 0.0) _exitCtrl.forward();
-    } else if (_exitCtrl.value > 0.0 && remMs > 480) {
+    } else if (_exitCtrl.value > 0.0 && remMs > 240) {
       _exitCtrl.value = 0.0;
     }
     final reduce = MediaQuery.disableAnimationsOf(context);
@@ -65,50 +65,40 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
       label: context.l10n.nowPlayingInstrumental,
       value: '${(progress * 100).round()}%',
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: AnimatedBuilder(
           animation: Listenable.merge([_pulse, _exitCtrl]),
-          builder: (context, child) {
-            final t = _exitCtrl.value;
-            if (t >= 0.995) return const SizedBox(width: 54, height: 16);
-            final br = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
-            final baseScale = 0.86 + 0.22 * br;
-            // Ultimo latido: se agranda un toquecito (hasta 32% del cierre) y al volver se oculta a 0 al instante!
-            final double finalScale;
-            final double finalOpacity;
-            if (t <= 0.0) {
-              finalScale = baseScale;
-              finalOpacity = 1.0;
-            } else if (t < 0.32) {
-              final swell = Curves.easeOut.transform(t / 0.32);
-              finalScale = baseScale + (1.16 - baseScale) * swell;
-              finalOpacity = 1.0;
-            } else {
-              final shrink = Curves.easeInCubic.transform((t - 0.32) / 0.68);
-              finalScale = 1.16 * (1.0 - shrink);
-              finalOpacity = (1.0 - shrink).clamp(0.0, 1.0);
-            }
+          builder: (context, _) {
+            final exitT = Curves.easeInCubic.transform(_exitCtrl.value);
+            if (exitT >= 0.995) return const SizedBox(width: 34, height: 11);
+            final breathe = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
+            // Cada puntito crece parejito sobre su propio centro fijo (sin abrirse a los lados!)
+            final dotScale = (0.86 + 0.18 * breathe) * (1.0 - exitT);
             return Opacity(
-              opacity: finalOpacity,
-              child: Transform.scale(
-                alignment: Alignment.center,
-                scale: finalScale,
-                child: child,
+              opacity: (1.0 - exitT).clamp(0.0, 1.0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    if (i > 0) const SizedBox(width: 6.5),
+                    SizedBox.square(
+                      dimension: 8.5,
+                      child: Center(
+                        child: Transform.scale(
+                          alignment: Alignment.center,
+                          scale: dotScale,
+                          child: CustomPaint(
+                            size: const Size(7.2, 7.2),
+                            painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             );
           },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < 3; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                CustomPaint(
-                  size: const Size(11.5, 11.5),
-                  painter: _DotP(((progress / 0.93) * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );
