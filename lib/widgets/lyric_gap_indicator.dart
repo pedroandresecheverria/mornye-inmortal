@@ -27,7 +27,7 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
 }
 
 class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator> {
-  final _pulse = DecorativePhase(const Duration(milliseconds: 1350));
+  final _pulse = DecorativePhase(const Duration(milliseconds: 2800));
 
   @override
   void dispose() {
@@ -58,39 +58,57 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator> {
       _pulse.stop();
     }
     final mornye = context.isMornye;
+
+    final collapseRaw = ((progress - 0.90) / 0.10).clamp(0.0, 1.0);
+    final collapse = Curves.easeInBack.transform(collapseRaw).clamp(0.0, 1.25);
+    final endScale = (1.0 - Curves.easeInCubic.transform(collapseRaw)).clamp(0.0, 1.0);
+    const stepX = 20.0;
+
     return Semantics(
       label: context.l10n.nowPlayingInstrumental,
       value: '${(progress * 100).round()}%',
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var index = 0; index < 3; index++) ...[
-              if (index > 0) const SizedBox(width: 9),
-              AnimatedBuilder(
-                animation: _pulse,
-                builder: (context, child) {
-                  if (reduceMotion || widget.position != null || !animate) {
-                    return child!;
-                  }
-                  final breathe = 0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value);
-                  return Transform.scale(
-                    scale: 0.92 + 0.24 * breathe,
-                    child: child,
-                  );
-                },
-                child: CustomPaint(
-                  size: const Size(11, 11),
-                  painter: _AppleGapDotPainter(
-                    fill: (progress * 3 - index).clamp(0.0, 1.0),
-                    color: widget.color,
-                    blendPlus: mornye,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) {
+            final breathe = (reduceMotion || widget.position != null || !animate)
+                ? 0.0
+                : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
+            final groupScale = (0.96 + 0.13 * breathe) * (0.35 + 0.65 * endScale);
+            return Opacity(
+              opacity: endScale,
+              child: Transform.scale(
+                alignment: Alignment.centerLeft,
+                scale: groupScale,
+                child: SizedBox(
+                  width: 51,
+                  height: 14,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      for (var index = 0; index < 3; index++)
+                        Transform.translate(
+                          offset: Offset(
+                            (index * stepX) + ((1 - index) * stepX * collapse.clamp(0.0, 1.0)),
+                            0,
+                          ),
+                          child: CustomPaint(
+                            size: const Size(11, 11),
+                            painter: _AppleGapDotPainter(
+                              fill: ((progress / 0.90) * 3 - index).clamp(0.0, 1.0),
+                              color: widget.color,
+                              blendPlus: mornye,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ],
+            );
+          },
         ),
       ),
     );
@@ -110,7 +128,7 @@ class _AppleGapDotPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final alpha = 0.28 + 0.72 * fill;
+    final alpha = 0.26 + 0.74 * Curves.easeOut.transform(fill);
     final p = Paint()
       ..isAntiAlias = true
       ..blendMode = (blendPlus && fill < 0.95) ? BlendMode.plus : BlendMode.srcOver
