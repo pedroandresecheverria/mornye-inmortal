@@ -412,8 +412,8 @@ class _WordHighlightedLyricLineState
     TextDirection? textDirection,
     TextAlign? textAlign,
   }) {
-    final highlightedColor = widget.colorScheme.onSurface;
     final mornye = context.isMornye;
+    final highlightedColor = mornye ? Colors.white : widget.colorScheme.onSurface;
     final pendingColor = mornye
         ? const Color(0x4DFFFFFF)
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
@@ -669,8 +669,8 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
               highlightLift: widget.liftEnabled
-                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.05)
-                        .clamp(0.0, 2.0)
+                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.065)
+                        .clamp(0.0, 2.6)
                   : 0,
               glowSigma: widget.liftEnabled && widget.glowEnabled
                   ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24
@@ -800,19 +800,17 @@ class _TimedLyricSweepPainter extends CustomPainter {
     // duplicate behind. Most words share the resting or completed position.
     final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF);
     if (highlightLift > 0) {
-      for (final entry in pendingPaths.entries) {
-        if (isMornyeSweep) {
-          canvas.save();
-          canvas.translate(0, -entry.key);
-          canvas.clipPath(entry.value, doAntiAlias: false);
-          canvas.saveLayer(
-            entry.value.getBounds().inflate(2),
-            Paint()..blendMode = BlendMode.plus,
-          );
-          pendingPainter.paint(canvas, Offset.zero);
-          canvas.restore();
-          canvas.restore();
-        } else {
+      if (isMornyeSweep) {
+        canvas.saveLayer(
+          (Offset.zero & size).inflate(4),
+          Paint()..blendMode = BlendMode.plus,
+        );
+        for (final entry in pendingPaths.entries) {
+          _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        }
+        canvas.restore();
+      } else {
+        for (final entry in pendingPaths.entries) {
           _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
         }
       }
@@ -843,7 +841,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
             sigmaY: dynSigma,
           ),
       );
-      canvas.clipPath(clip, doAntiAlias: false);
+      canvas.clipPath(clip, doAntiAlias: true);
       highlightedPainter.paint(canvas, Offset.zero);
       canvas.restore();
       canvas.restore();
@@ -916,7 +914,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
   ) {
     canvas.save();
     canvas.translate(0, -lift);
-    canvas.clipPath(clip, doAntiAlias: false);
+    canvas.clipPath(clip, doAntiAlias: true);
     painter.paint(canvas, Offset.zero);
     canvas.restore();
   }

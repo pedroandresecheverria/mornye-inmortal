@@ -1389,7 +1389,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                     context,
                     background: line.isBackground,
                   ).copyWith(
-                    color: mornye && (!isActive || line.isBackground) && !highContrast ? null : color,
+                    color: mornye && (!isActive || line.isBackground) && !highContrast ? null : (mornye && isActive ? Colors.white : color),
                     foreground: mornye && (!isActive || line.isBackground) && !highContrast
                         ? (Paint()..blendMode = BlendMode.plus..color = Colors.white)
                         : null,
