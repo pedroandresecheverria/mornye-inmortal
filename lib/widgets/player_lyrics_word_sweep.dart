@@ -310,7 +310,7 @@ class _WordHighlightedLyricLineState
     final decorativeMotion =
         !MediaQuery.disableAnimationsOf(context) &&
         !ref.read(lowEndDeviceProvider);
-    final glow = context.isMornye && ref.read(mornyeLiquidGlassProvider);
+    final glow = context.isMornye;
     var end = Duration.zero;
     for (final words in [
       widget.line.words,
@@ -415,7 +415,7 @@ class _WordHighlightedLyricLineState
     final highlightedColor = widget.colorScheme.onSurface;
     final mornye = context.isMornye;
     final pendingColor = mornye
-        ? Colors.white.withValues(alpha: 0.4)
+        ? const Color(0x4DFFFFFF)
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
     return _SweepingTimedLyricText(
       segments: [for (final word in words) word.text],
@@ -441,7 +441,7 @@ class _WordHighlightedLyricLineState
           lift &&
           !MediaQuery.disableAnimationsOf(context) &&
           !ref.watch(lowEndDeviceProvider),
-      glowEnabled: mornye && ref.watch(mornyeLiquidGlassProvider),
+      glowEnabled: mornye,
       maxLines: widget.maxLines,
     );
   }
@@ -672,8 +672,8 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
                   ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.05)
                         .clamp(0.0, 2.0)
                   : 0,
-              glowSigma: false
-                  ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
+              glowSigma: widget.liftEnabled && widget.glowEnabled
+                  ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24
                   : 0,
             ),
           ),
@@ -738,12 +738,15 @@ class _TimedLyricSweepPainter extends CustomPainter {
                   end: ends[index],
                 )
           : 0.0;
+      final wordMs = timed ? (ends[index] - starts[index]).inMilliseconds : 0;
+      final holdBoost = ((wordMs - 340) / 680.0).clamp(0.18, 1.35);
       final glow = glowSigma > 0 && timed && value > 0
-          ? syncedLyricSegmentGlow(
-              position: position,
-              start: starts[index],
-              end: ends[index],
-            )
+          ? (syncedLyricSegmentGlow(
+                  position: position,
+                  start: starts[index],
+                  end: ends[index],
+                ) *
+                holdBoost)
           : 0.0;
       final glowPath = glow > 0.01 ? Path() : null;
       var consumed = 0.0;
@@ -795,7 +798,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
 
     // Move both colors together, so a raised highlight never leaves a dim
     // duplicate behind. Most words share the resting or completed position.
-    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x44FFFFFF);
+    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF);
     if (highlightLift > 0) {
       for (final entry in pendingPaths.entries) {
         if (isMornyeSweep) {
@@ -814,7 +817,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
         }
       }
     } else {
-      if (pendingPainter.text?.style?.color == const Color(0x44FFFFFF)) {
+      if (pendingPainter.text?.style?.color == const Color(0x4DFFFFFF)) {
         canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
         pendingPainter.paint(canvas, Offset.zero);
         canvas.restore();
@@ -826,17 +829,18 @@ class _TimedLyricSweepPainter extends CustomPainter {
     // A blurred copy of the sung letters behind them. Usually at most one
     // held word glows, so the extra layer stays cheap.
     for (final (clip, lift, glow) in glows) {
-      final bounds = clip.getBounds().inflate(glowSigma * 3);
+      final dynSigma = glowSigma * (0.85 + 0.75 * glow.clamp(0.0, 1.35));
+      final bounds = clip.getBounds().inflate(dynSigma * 3.2);
       canvas.save();
       canvas.translate(0, -lift);
       canvas.saveLayer(
         bounds,
         Paint()
           ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.58 * glow).clamp(0.0, 1.0))
+          ..color = Color.fromRGBO(255, 255, 255, (0.76 * glow).clamp(0.0, 0.92))
           ..imageFilter = ImageFilter.blur(
-            sigmaX: glowSigma,
-            sigmaY: glowSigma,
+            sigmaX: dynSigma,
+            sigmaY: dynSigma,
           ),
       );
       canvas.clipPath(clip, doAntiAlias: false);
@@ -878,7 +882,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
           glowBounds,
           Paint()
             ..blendMode = BlendMode.plus
-            ..color = Color.fromRGBO(255, 255, 255, (0.62 * (1.0 - (value - 0.85).clamp(0.0, 0.15) / 0.15)).clamp(0.0, 1.0))
+            ..color = Color.fromRGBO(255, 255, 255, (0.42 * (1.0 - (value - 0.85).clamp(0.0, 0.15) / 0.15)).clamp(0.0, 1.0))
             ..imageFilter = ImageFilter.blur(sigmaX: 5.8, sigmaY: 5.8),
         );
         canvas.clipRect(revealRect.inflate(4));
