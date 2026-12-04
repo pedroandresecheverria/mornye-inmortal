@@ -669,8 +669,13 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               repaint: widget.repaint,
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
-              highlightLift: widget.liftEnabled ? (widget.pendingColor == const Color(0x2EFFFFFF) ? 0.9 : 1.55) : 0.0,
-              glowSigma: widget.glowEnabled ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24 : 0.0,
+              highlightLift: widget.liftEnabled
+                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.05)
+                        .clamp(0.0, 2.0)
+                  : 0,
+              glowSigma: widget.liftEnabled && widget.glowEnabled
+                  ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
+                  : 0,
             ),
           ),
         );
@@ -734,10 +739,12 @@ class _TimedLyricSweepPainter extends CustomPainter {
                   end: ends[index],
                 )
           : 0.0;
-      final wordMs = timed ? (ends[index] - starts[index]).inMilliseconds : 0;
-      final holdBoost = ((wordMs - 280) / 620.0).clamp(0.25, 1.35);
       final glow = glowSigma > 0 && timed && value > 0
-          ? (syncedLyricSegmentGlow(position: position, start: starts[index], end: ends[index]) * holdBoost)
+          ? syncedLyricSegmentGlow(
+              position: position,
+              start: starts[index],
+              end: ends[index],
+            )
           : 0.0;
       final glowPath = glow > 0.01 ? Path() : null;
       var consumed = 0.0;
@@ -789,13 +796,9 @@ class _TimedLyricSweepPainter extends CustomPainter {
 
     // Move both colors together, so a raised highlight never leaves a dim
     // duplicate behind. Most words share the resting or completed position.
-    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF) || pendingPainter.text?.style?.color == const Color(0x2EFFFFFF);
     if (highlightLift > 0) {
       if (isMornyeSweep) {
-        canvas.saveLayer(
-          (Offset.zero & size).inflate(4),
-          Paint()..blendMode = BlendMode.plus,
-        );
+        canvas.saveLayer((Offset.zero & size).inflate(4), Paint()..blendMode = BlendMode.plus);
         for (final entry in pendingPaths.entries) {
           _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
         }
@@ -806,30 +809,22 @@ class _TimedLyricSweepPainter extends CustomPainter {
         }
       }
     } else {
-      if (pendingPainter.text?.style?.color == const Color(0x4DFFFFFF)) {
-        canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
-        pendingPainter.paint(canvas, Offset.zero);
-        canvas.restore();
-      } else {
-        pendingPainter.paint(canvas, Offset.zero);
-      }
+      pendingPainter.paint(canvas, Offset.zero);
     }
 
     // A blurred copy of the sung letters behind them. Usually at most one
     // held word glows, so the extra layer stays cheap.
     for (final (clip, lift, glow) in glows) {
-      final dynSigma = glowSigma * (0.85 + 0.75 * glow.clamp(0.0, 1.35));
-      final bounds = clip.getBounds().inflate(dynSigma * 3.2);
+      final bounds = clip.getBounds().inflate(glowSigma * 3);
       canvas.save();
       canvas.translate(0, -lift);
       canvas.saveLayer(
         bounds,
         Paint()
-          ..blendMode = BlendMode.plus
-          ..color = Color.fromRGBO(255, 255, 255, (0.76 * glow).clamp(0.0, 0.92))
+          ..color = Color.fromRGBO(0, 0, 0, 0.55 * glow)
           ..imageFilter = ImageFilter.blur(
-            sigmaX: dynSigma,
-            sigmaY: dynSigma,
+            sigmaX: glowSigma,
+            sigmaY: glowSigma,
           ),
       );
       canvas.clipPath(clip, doAntiAlias: true);
@@ -838,13 +833,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.restore();
     }
     for (final entry in completedPaths.entries) {
-      if (pendingPainter.text?.style?.color == const Color(0x2EFFFFFF)) {
-          canvas.saveLayer(entry.value.getBounds().inflate(2), Paint()..blendMode = BlendMode.plus);
-          _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
-          canvas.restore();
-        } else {
-          _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
-        }
+      _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
     }
 
     for (final (box, value, lift, feather, rtl) in partialBoxes) {

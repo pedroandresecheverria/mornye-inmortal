@@ -77,6 +77,7 @@ import 'package:mornye/services/motion_artwork_store.dart';
 export 'package:mornye/routes/now_playing_route.dart';
 
 final ValueNotifier<Color?> mornyeNowPlayingLiveTint = ValueNotifier<Color?>(null);
+final ValueNotifier<bool> mornyeNowPlayingOpen = ValueNotifier<bool>(false);
 
 final _log = AppLogger('NowPlaying');
 
@@ -196,6 +197,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   @override
   void initState() {
     super.initState();
+    mornyeNowPlayingOpen.value = true;
     _lyricsTranslation = ref.read(lyricsTranslationProvider.notifier);
     if (widget.embedded) desktopInspectorPanel.addListener(_onInspectorChanged);
     _mediaItemSub = ref.listenManual<AsyncValue<MediaItem?>>(
@@ -318,6 +320,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
 
   @override
   void dispose() {
+    mornyeNowPlayingOpen.value = false;
     if (widget.embedded) {
       desktopInspectorPanel.removeListener(_onInspectorChanged);
     }
@@ -799,11 +802,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                           LinkPlayingOnLabel(
                             color: mornye ? Colors.white : null,
                           ),
-                          SizedBox(height: mornye ? 20 : 8),
+                          SizedBox(height: mornye ? 24 : 8),
                         ] else
                           SizedBox(
                             key: const ValueKey('link-playing-on-row'),
-                            height: _playingOnRowHeight,
+                            height: mornye ? 26.0 : _playingOnRowHeight,
                             child: Center(
                               child: LinkPlayingOnLabel(
                                 color: mornye ? Colors.white : null,

@@ -20,7 +20,6 @@ class LyricBlur extends StatelessWidget {
     super.key,
     required this.sigma,
     required this.settled,
-    this.blendPlus = false,
     required this.child,
   });
 
@@ -90,9 +89,9 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
   RenderLyricBlurSnapshot(this._sigma, this._devicePixelRatio, this._source, [this._blendPlus = false]);
 
   bool _blendPlus;
-  set blendPlus(bool value) {
-    if (value == _blendPlus) return;
-    _blendPlus = value;
+  set blendPlus(bool v) {
+    if (v == _blendPlus) return;
+    _blendPlus = v;
     markNeedsPaint();
   }
 
