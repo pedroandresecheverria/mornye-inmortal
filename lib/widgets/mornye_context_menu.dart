@@ -546,7 +546,7 @@ class _MenuSurface extends StatelessWidget {
       highlightBorder: true,
       highlightIntensity: 0.16,
       tintColor: theme.extension<MornyeTheme>()?.chromeSurface ?? (dark ? const Color(0xff414141) : Colors.white),
-      tintOpacity: dark ? 0.90 : 0.88,
+      tintOpacity: dark ? 0.94 : 0.90,
       child: child,
     );
     final flight = _MenuFlight.maybeOf(context);
@@ -596,24 +596,23 @@ class MornyeContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final explicitChrome = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
     final liveNP = mornyeNowPlayingLiveTint.value;
-    Color? richPopupTint = explicitChrome;
-    if (richPopupTint == null && liveNP != null) {
+    Color? richPopupTint;
+    if (liveNP != null) {
       final h = HSLColor.fromColor(liveNP);
       final satC = h.saturation < 0.06
           ? const Color(0xFF242428)
           : h.withSaturation((h.saturation * 1.25).clamp(0.42, 0.88)).withLightness(0.26).toColor();
-      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.84), const Color(0xFF141418));
+      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.86), const Color(0xFF141418));
+    } else {
+      richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
     }
     final alb = richPopupTint != null ? null : mornyeActiveAlbumTint.value;
-    final theme = inheritSurface
-        ? Theme.of(context)
-        : MornyeTheme.fromContext(
-            context,
-            brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : Brightness.dark,
-            chromeSurface: richPopupTint ?? alb?.color,
-          );
+    final theme = MornyeTheme.fromContext(
+      context,
+      brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : Brightness.dark,
+      chromeSurface: richPopupTint ?? alb?.color,
+    );
     final dark = theme.brightness == Brightness.dark;
     final visibleGroups = groups.where((group) => group.isNotEmpty).toList();
     final shortcuts = quickActions.isEmpty

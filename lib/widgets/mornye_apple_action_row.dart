@@ -246,10 +246,20 @@ class MornyeAppleTrackRow extends StatelessWidget {
                       width: 14,
                       child: isLoved
                           ? Center(
-                              child: Icon(
-                                CupertinoIcons.star_fill,
-                                size: 9.5,
-                                color: light ? Colors.black54 : Colors.white60,
+                              child: Text(
+                                String.fromCharCode(CupertinoIcons.star_fill.codePoint),
+                                style: TextStyle(
+                                  fontFamily: CupertinoIcons.star_fill.fontFamily,
+                                  package: CupertinoIcons.star_fill.fontPackage,
+                                  fontSize: 9.8,
+                                  height: 1.0,
+                                  color: light ? Colors.black.withValues(alpha: 0.48) : null,
+                                  foreground: light
+                                      ? null
+                                      : (Paint()
+                                        ..blendMode = BlendMode.plus
+                                        ..color = Colors.white.withValues(alpha: 0.52)),
+                                ),
                               ),
                             )
                           : null,

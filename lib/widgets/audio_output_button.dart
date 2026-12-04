@@ -1,3 +1,8 @@
+import 'package:mornye/providers/settings_provider.dart';
+import 'package:mornye/providers/music_player_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:audio_service/audio_service.dart';
 // ignore_for_file: experimental_member_use
 import 'dart:async';
 import 'dart:math' as math;
@@ -470,7 +475,7 @@ class _AppleAudioRoutePainter extends CustomPainter {
   bool shouldRepaint(covariant _AppleAudioRoutePainter old) => old.kind != kind || old.fadeAlpha != fadeAlpha;
 }
 
-class MornyeBottomCircleToggle extends StatelessWidget {
+class MornyeBottomCircleToggle extends ConsumerWidget {
   const MornyeBottomCircleToggle({
     super.key,
     required this.isLyrics,
@@ -484,28 +489,78 @@ class MornyeBottomCircleToggle extends StatelessWidget {
   final double fadeAlpha;
   final String tooltip;
   final VoidCallback onPressed;
+
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: tooltip,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: enabled ? onPressed : null,
-      child: SizedBox.square(
-        dimension: 44,
-        child: Center(
-          child: CustomPaint(
-            size: const Size.square(40),
-            painter: _AccordRoundTogglePainter(
-              isLyrics: isLyrics,
-              active: active,
-              enabled: enabled,
-              fadeAlpha: fadeAlpha,
-            ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    IconData? badgeIcon;
+    if (!isLyrics && !active) {
+      final mode = ref.watch(
+        playbackStateProvider.select(
+          (s) => (
+            shuffle: s.value?.shuffleMode == AudioServiceShuffleMode.all,
+            repeat: s.value?.repeatMode ?? AudioServiceRepeatMode.none,
+          ),
+        ),
+      );
+      final autoplay = ref.watch(settingsProvider.select((s) => s.autoplay));
+      if (mode.repeat == AudioServiceRepeatMode.one) {
+        badgeIcon = CupertinoIcons.repeat_1;
+      } else if (mode.repeat == AudioServiceRepeatMode.all) {
+        badgeIcon = CupertinoIcons.repeat;
+      } else if (mode.shuffle) {
+        badgeIcon = CupertinoIcons.shuffle;
+      } else if (autoplay) {
+        badgeIcon = CupertinoIcons.infinite;
+      }
+    }
+    final fa = fadeAlpha.clamp(0.0, 1.0);
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onPressed : null,
+        child: SizedBox.square(
+          dimension: 44,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: const Size.square(40),
+                painter: _AccordRoundTogglePainter(
+                  isLyrics: isLyrics,
+                  active: active,
+                  enabled: enabled,
+                  fadeAlpha: fadeAlpha,
+                ),
+              ),
+              if (badgeIcon != null && fa > 0.01)
+                Positioned(
+                  top: -2,
+                  right: -3,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 21,
+                      height: 21,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.22 * fa),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        badgeIcon,
+                        size: 11.5,
+                        color: Colors.white.withValues(alpha: 0.96 * fa),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _AccordRoundTogglePainter extends CustomPainter {
