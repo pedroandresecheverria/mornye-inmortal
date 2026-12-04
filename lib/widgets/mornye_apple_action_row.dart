@@ -236,9 +236,9 @@ class MornyeAppleTrackRow extends StatelessWidget {
             if (showTopDivider)
               _PlusHairline(indent: 20, light: light, strong: true),
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 53),
+              constraints: const BoxConstraints(minHeight: 46),
               child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(6, 8, 8, 8),
+                padding: const EdgeInsetsDirectional.fromSTEB(6, 5.5, 8, 5.5),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -264,8 +264,8 @@ class MornyeAppleTrackRow extends StatelessWidget {
                             )
                           : null,
                     ),
-                    SizedBox(width: 26, child: Center(child: lead)),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 24, child: Center(child: lead)),
+                    const SizedBox(width: 4),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,7 +306,7 @@ class MornyeAppleTrackRow extends StatelessWidget {
                         onTap: onMore,
                         behavior: HitTestBehavior.opaque,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+                          padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
                           child: CustomPaint(
                             size: const Size(20, 5),
                             painter: _PlusDotsPainter(light: light),
@@ -319,7 +319,7 @@ class MornyeAppleTrackRow extends StatelessWidget {
             ),
             if (showDivider)
               _PlusHairline(
-                indent: isLastTrack ? 20 : 52,
+                indent: isLastTrack ? 20 : 48,
                 light: light,
                 strong: isLastTrack,
               ),
@@ -728,6 +728,7 @@ class _MornyeCascadeTileState extends State<MornyeCascadeTile>
       child: widget.child,
       builder: (context, child) {
         final t = _curve.value;
+        if (t >= 0.999) return child!;
         return Opacity(
           opacity: t.clamp(0.0, 1.0),
           child: Transform.translate(
