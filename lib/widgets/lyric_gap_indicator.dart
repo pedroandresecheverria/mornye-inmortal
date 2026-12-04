@@ -25,10 +25,10 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
 
 class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     with SingleTickerProviderStateMixin {
-  final _pulse = DecorativePhase(const Duration(milliseconds: 2500));
+  final _pulse = DecorativePhase(const Duration(milliseconds: 2400));
   late final _exitCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
+    duration: const Duration(milliseconds: 280),
   );
 
   @override
@@ -43,9 +43,9 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     final Duration pos = widget.position ?? ref.watch(playbackPositionProvider);
     final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
     final remMs = (widget.end - pos).inMilliseconds;
-    if (widget.position == null && remMs <= 160) {
+    if (widget.position == null && remMs <= 260) {
       if (!_exitCtrl.isAnimating && _exitCtrl.value == 0.0) _exitCtrl.forward();
-    } else if (_exitCtrl.value > 0.0 && remMs > 300) {
+    } else if (_exitCtrl.value > 0.0 && remMs > 420) {
       _exitCtrl.value = 0.0;
     }
     final reduce = MediaQuery.disableAnimationsOf(context);
@@ -69,26 +69,42 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
         child: AnimatedBuilder(
           animation: Listenable.merge([_pulse, _exitCtrl]),
           builder: (context, _) {
-            final exitT = Curves.easeInCubic.transform(_exitCtrl.value);
-            if (exitT >= 0.995) return const SizedBox(width: 44, height: 14);
+            final t = _exitCtrl.value;
+            if (t >= 0.995) return const SizedBox(width: 44, height: 14);
             final br = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
-            final groupScale = (0.94 + 0.14 * br) * (1.0 - 0.55 * exitT);
-            final fadeMul = (1.0 - exitT).clamp(0.0, 1.0);
-            return Transform.scale(
-              alignment: Alignment.center,
-              scale: groupScale,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 5.5),
-                    CustomPaint(
-                      size: const Size(10.5, 10.5),
-                      painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), fadeMul, mornye),
+            // Se encogen ~15% mas (0.78) y se expanden +5% mas (1.13)
+            final liveBase = 0.78 + 0.35 * br;
+            // Al final: NO desaparece suave con fade, hace una ultima expansion fuerte (1.20) y se encoge hasta 0 desapareciendo
+            final double dotScale;
+            if (t <= 0.0) {
+              dotScale = liveBase;
+            } else if (t < 0.34) {
+              final up = Curves.easeOutCubic.transform(t / 0.34);
+              dotScale = liveBase + (1.20 - liveBase) * up;
+            } else {
+              final down = Curves.easeInBack.transform((t - 0.34) / 0.66).clamp(0.0, 1.0);
+              dotScale = 1.20 * (1.0 - down);
+            }
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  if (i > 0) const SizedBox(width: 6.0),
+                  SizedBox.square(
+                    dimension: 13.0,
+                    child: Center(
+                      child: Transform.scale(
+                        alignment: Alignment.center,
+                        scale: dotScale.clamp(0.0, 1.3),
+                        child: CustomPaint(
+                          size: const Size(10.5, 10.5),
+                          painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), mornye),
+                        ),
+                      ),
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             );
           },
         ),
@@ -98,13 +114,12 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
 }
 
 class _DotP extends CustomPainter {
-  const _DotP(this.fill, this.fade, this.plus);
+  const _DotP(this.fill, this.plus);
   final double fill;
-  final double fade;
   final bool plus;
   @override
   void paint(Canvas c, Size s) {
-    final a = ((0.28 + 0.72 * Curves.easeOut.transform(fill)) * fade).clamp(0.0, 1.0);
+    final a = (0.28 + 0.72 * Curves.easeOut.transform(fill)).clamp(0.0, 1.0);
     c.drawCircle(
       s.center(Offset.zero),
       s.width * 0.5,
@@ -115,5 +130,5 @@ class _DotP extends CustomPainter {
     );
   }
   @override
-  bool shouldRepaint(covariant _DotP o) => o.fill != fill || o.fade != fade || o.plus != plus;
+  bool shouldRepaint(covariant _DotP o) => o.fill != fill || o.plus != plus;
 }

@@ -862,17 +862,6 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final shaderRect = rtl
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
-      if (isMornyeSweep && value > 0.01 && value < 0.99) {
-        final hc = Offset(boundary.clamp(box.left, box.right), box.center.dy);
-        final ar = (box.height * 0.62).clamp(10.0, 24.0);
-        final ap = Paint()
-          ..blendMode = BlendMode.plus
-          ..shader = RadialGradient(
-            colors: const [Color(0x52FFFFFF), Color(0x1EFFFFFF), Color(0x00FFFFFF)],
-            stops: const [0.0, 0.48, 1.0],
-          ).createShader(Rect.fromCircle(center: hc, radius: ar));
-        canvas.drawCircle(hc, ar, ap);
-      }
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);

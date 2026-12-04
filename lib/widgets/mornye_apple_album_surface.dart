@@ -6,7 +6,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mornye/services/cover_cache_manager.dart';
-import 'package:mornye/theme/mornye_theme.dart';
 
 typedef _AlbumPal = ({Color top, Color bot, Color vibrant, bool light});
 final Map<String, _AlbumPal> _palCache = {};
@@ -77,8 +76,8 @@ Future<_AlbumPal> _sampleCoverPalette(
       if (lum > 0.82) borderWhite++;
     }
   }
-  final margin = (borderN > 0 && borderWhite / borderN > 0.68)
-      ? (side * 0.06).floor()
+  final margin = (borderN > 0 && borderWhite / borderN > 0.22)
+      ? (side * 0.14).floor()
       : 0;
   final areaBins = List<double>.filled(36, 0.0),
       br = List<double>.filled(36, 0.0),
@@ -147,14 +146,14 @@ Future<_AlbumPal> _sampleCoverPalette(
     cB += bb[nb];
   }
   late final _AlbumPal res;
-  if (colorShare < 0.045) {
-    if (allowLight && lightShare > 0.76 && avgLum > 0.68) {
+  if (colorShare < 0.16) {
+    if (allowLight && (lightShare > 0.38 || avgLum > 0.45)) {
       final lTop = (0.83 + (avgLum - 0.44).clamp(0.0, 0.36) * 0.40).clamp(
         0.85,
         0.97,
       );
       res = (
-        top: HSLColor.fromAHSL(1, 0, 0.0, lTop).toColor(),
+        top: HSLColor.fromAHSL(1, 220, 0.03, lTop).toColor(),
         bot: HSLColor.fromAHSL(
           1,
           220,
@@ -174,8 +173,8 @@ Future<_AlbumPal> _sampleCoverPalette(
     }
   } else if (neutralDark / fullN > 0.36 && fullLumSum / fullN < 0.24) {
     res = (
-      top: const Color(0xFF161616),
-      bot: const Color(0xFF101010),
+      top: const Color(0xFF18191A),
+      bot: const Color(0xFF111213),
       vibrant: const Color(0xA8FFFFFF),
       light: false,
     );
@@ -190,10 +189,12 @@ Future<_AlbumPal> _sampleCoverPalette(
             ),
           )
         : const HSLColor.fromAHSL(1, 0, 0, 0);
-    final domH = wSum > 0 ? HSLColor.fromColor(Color.from(alpha: 1, red: cR / wSum, green: cG / wSum, blue: cB / wSum)) : const HSLColor.fromAHSL(1, 0, 0, 0);
-    final hasVibrant = colorShare >= 0.30 && domH.saturation >= 0.32;
-    final isCoolOrMintPastel = !hasVibrant && bgH.hue >= 85 && bgH.hue <= 255 && bgH.saturation >= 0.07 && bgH.saturation < 0.22;
-    if (false && allowLight && lightShare > 0.54 && isCoolOrMintPastel) {
+    final isCoolOrMintPastel =
+        bgH.hue >= 85 &&
+        bgH.hue <= 255 &&
+        bgH.saturation >= 0.07 &&
+        bgH.saturation < 0.48;
+    if (allowLight && lightShare > 0.44 && isCoolOrMintPastel) {
       final sat = (bgH.saturation * 1.38).clamp(0.24, 0.48);
       final tl = bgH.lightness.clamp(0.75, 0.84);
       final topC = bgH.withSaturation(sat).withLightness(tl).toColor();
@@ -211,23 +212,15 @@ Future<_AlbumPal> _sampleCoverPalette(
         )!.withValues(alpha: 0.74),
         light: true,
       );
-    } else if (false && allowLight) {
+    } else if (allowLight && lightShare > 0.56 && bgH.saturation < 0.07) {
       final lTop = (0.85 + (avgLum - 0.45).clamp(0.0, 0.35) * 0.34).clamp(
         0.86,
         0.97,
       );
       res = (
-        top: HSLColor.fromAHSL(1, 0, 0.0, lTop).toColor(),
-        bot: HSLColor.fromAHSL(1, 0, 0.0, lTop - 0.035).toColor(),
+        top: HSLColor.fromAHSL(1, 220, 0.03, lTop).toColor(),
+        bot: HSLColor.fromAHSL(1, 220, 0.03, lTop - 0.035).toColor(),
         vibrant: const Color(0x8C000000),
-        light: true,
-      );
-    } else if (false && allowLight && hasVibrant) {
-      final sat = (domH.saturation * 0.72).clamp(0.42, 0.64);
-      res = (
-        top: domH.withSaturation(sat).withLightness(0.62).toColor(),
-        bot: domH.withSaturation((sat * 0.92).clamp(0.36, 0.58)).withLightness(0.56).toColor(),
-        vibrant: Colors.black.withValues(alpha: 0.62),
         light: true,
       );
     } else {
@@ -248,71 +241,67 @@ Future<_AlbumPal> _sampleCoverPalette(
   return _palCache[cacheKey] = res;
 }
 
-_AlbumPal _darkPalette(double fR, double fG, double fB, double aR, double aG, double aB, double avgLum, double colorShare, bool allowLight, double darkRatio) {
-  final famH = HSLColor.fromColor(Color.from(alpha: 1, red: fR, green: fG, blue: fB));
-  // Usar 94% del bin dominante puro para NO lavar el color con arena/blanco secundario!
-  final blend = famH.saturation > 0.28 ? 0.95 : 0.82;
-  var h = HSLColor.fromColor(Color.from(alpha: 1, red: fR * blend + aR * (1 - blend), green: fG * blend + aG * (1 - blend), blue: fB * blend + aB * (1 - blend)));
-
-  // Mono real -> gris puro sin tinte celeste
-  if (colorShare < 0.045 || h.saturation < 0.05) {
-    return (top: const Color(0xFF181818), bot: const Color(0xFF101010), vibrant: const Color(0xA8FFFFFF), light: false);
+_AlbumPal _darkPalette(
+  double fR,
+  double fG,
+  double fB,
+  double aR,
+  double aG,
+  double aB,
+  double avgLum,
+  double colorShare,
+  bool allowLight,
+  double darkRatio,
+) {
+  final famH = HSLColor.fromColor(
+    Color.from(alpha: 1, red: fR, green: fG, blue: fB),
+  );
+  final blend = famH.saturation > 0.45 ? 0.84 : 0.70;
+  final r = fR * blend + aR * (1 - blend),
+      g = fG * blend + aG * (1 - blend),
+      b = fB * blend + aB * (1 - blend);
+  var h = HSLColor.fromColor(Color.from(alpha: 1, red: r, green: g, blue: b));
+  if (h.hue >= 195 && h.hue <= 232 && h.saturation > 0.30) {
+    h = h.withHue((h.hue + 12.0).clamp(216.0, 232.0));
   }
-
-  final isGreen = h.hue >= 85 && h.hue < 166;
-  final isTeal = h.hue >= 166 && h.hue < 194;
-  final isCerulean = h.hue >= 194 && h.hue <= 242;
-  final isRed = h.hue <= 38 || h.hue >= 330;
-  final isVivid = famH.saturation >= 0.34 && colorShare >= 0.25;
-
-  // Sin empujar Sparkling a violeta (+11 eliminado): mantiene el azul ceruleo puro de Apple Music (202°-210°)
-  if (isCerulean && h.hue < 201) {
-    h = h.withHue((h.hue + 4.0).clamp(201.0, 212.0));
-  }
-
-  // Saturacion rica y densa estilo Apple Music (cero aspecto lavado/lechoso)
-  final sat = isGreen
-      ? (h.saturation * 1.42).clamp(0.72, 0.88)
-      : isTeal
-      ? (h.saturation * 1.35).clamp(0.64, 0.84)
-      : isCerulean
-      ? (h.saturation * 1.45).clamp(0.70, 0.86)
-      : isRed
-      ? (h.saturation * 1.28).clamp(0.48, 0.74)
-      : (isVivid ? (h.saturation * 1.38).clamp(0.58, 0.88) : (h.saturation * 1.25).clamp(0.32, 0.60));
-
-  // Luminosidad profunda (evita que My Ballads o Sparkling se vean blancos/lavados)
-  final baseL = isRed
-      ? (allowLight ? 0.17 : (0.125 + avgLum * 0.025).clamp(0.12, 0.155))
+  final isGreen = h.hue >= 85 && h.hue <= 172;
+  final isRedFamily = h.hue <= 38 || h.hue >= 330;
+  final isElectric = famH.saturation >= 0.48 && colorShare >= 0.35;
+  final sat = colorShare < 0.28
+      ? (h.saturation * 1.0).clamp(0.10, 0.28)
       : isGreen
-      ? (allowLight ? (0.195 + avgLum * 0.03).clamp(0.19, 0.23) : (0.145 + avgLum * 0.025).clamp(0.14, 0.175))
-      : isTeal
-      ? (allowLight ? (0.245 + avgLum * 0.035).clamp(0.24, 0.285) : (0.145 + avgLum * 0.025).clamp(0.14, 0.175))
-      : isCerulean
-      ? (allowLight ? (0.235 + avgLum * 0.035).clamp(0.23, 0.275) : (0.162 + avgLum * 0.025).clamp(0.155, 0.19))
-      : (isVivid
-            ? (allowLight ? (0.215 + avgLum * 0.035).clamp(0.21, 0.255) : (0.15 + avgLum * 0.03).clamp(0.145, 0.185))
-            : (allowLight ? (0.165 + avgLum * 0.03).clamp(0.16, 0.20) : (0.118 + avgLum * 0.025).clamp(0.115, 0.148)));
-
-  if (allowLight && avgLum > 0.56) {
-    final tintLight = Color.lerp(
-      const Color(0xFFFFFFFF),
-      h.withSaturation((sat * 0.35).clamp(0.0, 0.30)).withLightness(0.95).toColor(),
-      0.22,
-    )!;
-    return (
-      top: const Color(0xFFFFFFFF),
-      bot: tintLight,
-      vibrant: Colors.black.withValues(alpha: 0.58),
-      light: true,
-    );
-  }
+      ? (h.saturation * 1.05).clamp(0.28, allowLight ? 0.62 : 0.68)
+      : isRedFamily
+      ? (h.saturation * 1.18).clamp(0.32, 0.56)
+      : (!isElectric
+            ? (h.saturation * 1.18).clamp(0.20, 0.36)
+            : (h.saturation * 1.32).clamp(0.48, 0.86));
+  final baseL = isRedFamily
+      ? (0.135 + avgLum * 0.04).clamp(0.13, 0.165)
+      : isGreen
+      ? (allowLight
+            ? (0.25 + avgLum * 0.05).clamp(0.25, 0.29)
+            : (0.13 + avgLum * 0.03).clamp(0.13, 0.155))
+      : (!isElectric
+            ? (allowLight
+                  ? (0.22 + avgLum * 0.06).clamp(0.22, 0.27)
+                  : (0.125 + avgLum * 0.03).clamp(0.12, 0.155))
+            : (allowLight
+                  ? (0.29 + avgLum * 0.07).clamp(0.29, 0.34)
+                  : (0.20 + avgLum * 0.08).clamp(0.19, 0.25)));
   final topC = h.withSaturation(sat).withLightness(baseL).toColor();
   final botC = h
-      .withSaturation((sat * 0.98).clamp(0.12, 0.90))
-      .withLightness((baseL * (allowLight ? 0.72 : 0.56)).clamp(0.065, 0.22))
+      .withSaturation((sat * 0.94).clamp(0.08, 0.84))
+      .withLightness((baseL * 0.78).clamp(0.08, 0.26))
       .toColor();
-  final vib = Color.lerp(h.withSaturation((sat * 0.76).clamp(0.20, 0.70)).withLightness(0.78).toColor(), Colors.white, 0.42)!.withValues(alpha: 0.84);
+  final vib = Color.lerp(
+    h
+        .withSaturation((sat * 0.72).clamp(0.16, 0.64))
+        .withLightness(0.80)
+        .toColor(),
+    Colors.white,
+    0.46,
+  )!.withValues(alpha: 0.82);
   return (top: topC, bot: botC, vibrant: vib, light: false);
 }
 
@@ -333,8 +322,8 @@ class MornyeAppleAlbumSurface extends StatefulWidget {
 
 class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
   _AlbumPal _pal = (
-    top: const Color(0xFF161616),
-    bot: const Color(0xFF101010),
+    top: const Color(0xFF18191A),
+    bot: const Color(0xFF111213),
     vibrant: const Color(0xA8FFFFFF),
     light: false,
   );
@@ -367,7 +356,7 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
     final hl = Theme.of(context).brightness == Brightness.light;
-    if (hl != _hostLight || _pal.top == const Color(0xFF161616)) {
+    if (hl != _hostLight || _pal.top == const Color(0xFF18191A)) {
       _hostLight = hl;
       _resolve();
     } else {
@@ -421,18 +410,15 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
       onPrimary: _pal.light ? Colors.white : const Color(0xFF111113),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _pal.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: _pal.light
           ? SystemUiOverlayStyle.dark
           : SystemUiOverlayStyle.light,
       child: Theme(
         data: base.copyWith(
           brightness: br,
-          scaffoldBackgroundColor: _pal.top,
+          scaffoldBackgroundColor: Colors.transparent,
           colorScheme: scheme,
           textTheme: base.textTheme.apply(bodyColor: fg, displayColor: fg),
-          extensions: [for (final ext in base.extensions.values) if (ext is MornyeTheme) ext.copyWith(chromeSurface: _pal.top) else ext],
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -444,7 +430,6 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
           ),
           child: widget.child,
         ),
-      ),
       ),
     );
   }

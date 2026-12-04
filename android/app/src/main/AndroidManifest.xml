@@ -38,8 +38,8 @@
     <application
         android:label="Mornye"
         android:name=".MornyeApplication"
-        android:icon="@mipmap/mornye_launcher"
-        android:roundIcon="@mipmap/mornye_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:banner="@drawable/tv_banner"
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules_legacy"

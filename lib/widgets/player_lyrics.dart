@@ -1428,6 +1428,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 ),
               );
               if (mornye) {
+                content = AnimatedScale(
+                  scale: isActive ? 1.0 : 0.98,
+                  alignment: textAlign == TextAlign.right
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  duration: const Duration(milliseconds: 350),
+                  curve: const Cubic(0.4, 0.2, 0.0, 1.0),
+                  child: content,
+                );
                 final activeLead = active < 0 ? -1 : _focus;
                 final distance = activeLead < 0
                     ? row + 1
