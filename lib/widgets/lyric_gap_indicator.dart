@@ -25,10 +25,10 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
 
 class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     with SingleTickerProviderStateMixin {
-  final _pulse = DecorativePhase(const Duration(milliseconds: 2800));
+  final _pulse = DecorativePhase(const Duration(milliseconds: 2600));
   late final _exitCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 200),
+    duration: const Duration(milliseconds: 260),
   );
 
   @override
@@ -43,9 +43,9 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
     final pos = widget.position ?? ref.watch(playbackPositionProvider);
     final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
     final remMs = (widget.end - pos).inMilliseconds;
-    if (widget.position == null && (remMs <= 280 || progress >= 0.92)) {
+    if (widget.position == null && (remMs <= 310 || progress >= 0.93)) {
       if (!_exitCtrl.isAnimating && _exitCtrl.value == 0.0) _exitCtrl.forward();
-    } else if (_exitCtrl.value > 0.0 && remMs > 450) {
+    } else if (_exitCtrl.value > 0.0 && remMs > 480) {
       _exitCtrl.value = 0.0;
     }
     final reduce = MediaQuery.disableAnimationsOf(context);
@@ -61,7 +61,6 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
       _pulse.stop();
     }
     final mornye = context.isMornye;
-    const stepX = 20.0;
     return Semantics(
       label: context.l10n.nowPlayingInstrumental,
       value: '${(progress * 100).round()}%',
@@ -69,36 +68,47 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: AnimatedBuilder(
           animation: Listenable.merge([_pulse, _exitCtrl]),
-          builder: (context, _) {
-            final exitT = Curves.easeOutCubic.transform(_exitCtrl.value);
-            if (exitT >= 0.995) return const SizedBox(width: 51, height: 14);
+          builder: (context, child) {
+            final t = _exitCtrl.value;
+            if (t >= 0.995) return const SizedBox(width: 54, height: 16);
             final br = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
+            final baseScale = 0.86 + 0.22 * br;
+            // Ultimo latido: se agranda un toquecito (hasta 32% del cierre) y al volver se oculta a 0 al instante!
+            final double finalScale;
+            final double finalOpacity;
+            if (t <= 0.0) {
+              finalScale = baseScale;
+              finalOpacity = 1.0;
+            } else if (t < 0.32) {
+              final swell = Curves.easeOut.transform(t / 0.32);
+              finalScale = baseScale + (1.16 - baseScale) * swell;
+              finalOpacity = 1.0;
+            } else {
+              final shrink = Curves.easeInCubic.transform((t - 0.32) / 0.68);
+              finalScale = 1.16 * (1.0 - shrink);
+              finalOpacity = (1.0 - shrink).clamp(0.0, 1.0);
+            }
             return Opacity(
-              opacity: (1.0 - exitT).clamp(0.0, 1.0),
+              opacity: finalOpacity,
               child: Transform.scale(
-                alignment: Alignment.centerLeft,
-                scale: (0.96 + 0.12 * br) * (1.0 - 0.45 * exitT),
-                child: SizedBox(
-                  width: 51,
-                  height: 14,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Transform.translate(
-                          offset: Offset((i * stepX) + ((1 - i) * stepX * exitT), 0),
-                          child: CustomPaint(
-                            size: const Size(11, 11),
-                            painter: _DotP(((progress / 0.92) * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                alignment: Alignment.center,
+                scale: finalScale,
+                child: child,
               ),
             );
           },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                CustomPaint(
+                  size: const Size(11.5, 11.5),
+                  painter: _DotP(((progress / 0.93) * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -118,7 +128,7 @@ class _DotP extends CustomPainter {
       Paint()
         ..isAntiAlias = true
         ..blendMode = (plus && fill < 0.95) ? BlendMode.plus : BlendMode.srcOver
-        ..color = color.withValues(alpha: 0.26 + 0.74 * Curves.easeOut.transform(fill)),
+        ..color = color.withValues(alpha: 0.28 + 0.72 * Curves.easeOut.transform(fill)),
     );
   }
   @override
