@@ -236,7 +236,7 @@ class MornyeAppleTrackRow extends StatelessWidget {
             if (showTopDivider)
               _PlusHairline(indent: 20, light: light, strong: true),
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 46),
+              constraints: const BoxConstraints(minHeight: 46.5),
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(6, 5.5, 8, 5.5),
                 child: Row(

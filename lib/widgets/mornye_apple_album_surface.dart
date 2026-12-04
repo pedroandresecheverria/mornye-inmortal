@@ -222,6 +222,14 @@ Future<_AlbumPal> _sampleCoverPalette(
         vibrant: const Color(0x8C000000),
         light: true,
       );
+    } else if (allowLight && hasVibrant && avgLum > 0.40 && (domH.hue >= 34 && domH.hue <= 72)) {
+      final sat = (domH.saturation * 0.72).clamp(0.42, 0.64);
+      res = (
+        top: domH.withSaturation(sat).withLightness(0.62).toColor(),
+        bot: domH.withSaturation((sat * 0.92).clamp(0.36, 0.58)).withLightness(0.56).toColor(),
+        vibrant: Colors.black.withValues(alpha: 0.62),
+        light: true,
+      );
     } else {
       res = _darkPalette(
         cR / wSum,
@@ -434,7 +442,7 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
               colors: [_pal.top, _pal.bot],
             ),
           ),
-          child: widget.child,
+          child: ScrollConfiguration(behavior: const _NoStretchAlbumScrollBehavior(), child: widget.child),
         ),
       ),
       ),
@@ -523,28 +531,31 @@ class _MornyeAppleScrollCoverState extends State<MornyeAppleScrollCover> {
         final holdY = px * (0.64 * (1.0 - t * 0.45));
         final blurMix = ((t - 0.06) / 0.58).clamp(0.0, 1.0);
         final fadeOut = ((t - 0.30) / 0.70).clamp(0.0, 1.0);
-        return Transform.translate(
-          offset: Offset(0, holdY),
-          child: Opacity(
-            opacity: (1.0 - Curves.easeIn.transform(fadeOut)).clamp(0.0, 1.0),
+        final op = (1.0 - Curves.easeIn.transform(fadeOut)).clamp(0.0, 1.0);
+        return RepaintBoundary(
+          child: Transform.translate(
+            offset: Offset(0, holdY),
             child: Transform.scale(
-              scale: 1.0 + 0.10 * t,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (blurMix < 0.99)
-                    Opacity(
-                      opacity: (1.0 - blurMix).clamp(0.0, 1.0),
-                      child: _sharp,
-                    ),
-                  if (blurMix > 0.01)
-                    Opacity(opacity: blurMix, child: _blurred),
-                ],
-              ),
+              scale: 1.0 + 0.06 * t,
+              child: op >= 0.995 ? _sharp : Opacity(opacity: op, child: _sharp),
             ),
           ),
         );
       },
     );
   }
+}
+
+
+class _NoStretchAlbumScrollBehavior extends ScrollBehavior {
+  const _NoStretchAlbumScrollBehavior();
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
 }
