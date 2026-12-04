@@ -65,30 +65,30 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
       label: context.l10n.nowPlayingInstrumental,
       value: '${(progress * 100).round()}%',
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: AnimatedBuilder(
           animation: Listenable.merge([_pulse, _exitCtrl]),
           builder: (context, _) {
             final exitT = Curves.easeInCubic.transform(_exitCtrl.value);
-            if (exitT >= 0.995) return const SizedBox(width: 34, height: 11);
+            if (exitT >= 0.995) return const SizedBox(width: 54, height: 15);
             final breathe = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
-            // Cada puntito crece parejito sobre su propio centro fijo (sin abrirse a los lados!)
-            final dotScale = (0.86 + 0.18 * breathe) * (1.0 - exitT);
+            // Tamaño real (11.5px), crecimiento sutil 20% menor (0.94 -> 1.08) clavado en su centro!
+            final dotScale = (0.94 + 0.14 * breathe) * (1.0 - exitT);
             return Opacity(
               opacity: (1.0 - exitT).clamp(0.0, 1.0),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 6.5),
+                    if (i > 0) const SizedBox(width: 9.5),
                     SizedBox.square(
-                      dimension: 8.5,
+                      dimension: 13.5,
                       child: Center(
                         child: Transform.scale(
                           alignment: Alignment.center,
                           scale: dotScale,
                           child: CustomPaint(
-                            size: const Size(7.2, 7.2),
+                            size: const Size(11.5, 11.5),
                             painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), widget.color, mornye),
                           ),
                         ),

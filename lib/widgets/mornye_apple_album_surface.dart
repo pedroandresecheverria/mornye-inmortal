@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart';
 import 'package:mornye/services/shell_navigation_service.dart';
 import 'dart:io';
 import 'dart:math' as math;
@@ -443,7 +442,7 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
               colors: [_pal.top, _pal.bot],
             ),
           ),
-          child: ScrollConfiguration(behavior: const _BouncingAlbumScrollBehavior(), child: widget.child),
+          child: widget.child,
         ),
       ),
       ),
@@ -464,38 +463,26 @@ class MornyeAppleScrollCover extends StatefulWidget {
 }
 
 class _MornyeAppleScrollCoverState extends State<MornyeAppleScrollCover> {
-  final GlobalKey _capKey = GlobalKey();
   late Widget _sharp;
-  ui.Image? _bakedBlur;
-  bool _baking = false;
+  late Widget _blurred;
 
   @override
   void initState() {
     super.initState();
-    _initSharp();
+    _buildLayers();
   }
 
   @override
   void didUpdateWidget(covariant MornyeAppleScrollCover old) {
     super.didUpdateWidget(old);
-    if (old.child != widget.child || old.size != widget.size) {
-      _bakedBlur?.dispose();
-      _bakedBlur = null;
-      _baking = false;
-      _initSharp();
-    }
+    if (old.size != widget.size || old.child != widget.child) _buildLayers();
   }
 
-  @override
-  void dispose() {
-    _bakedBlur?.dispose();
-    super.dispose();
-  }
-
-  void _initSharp() {
+  void _buildLayers() {
     _sharp = RepaintBoundary(
-      key: _capKey,
-      child: DecoratedBox(
+      child: Container(
+        width: widget.size,
+        height: widget.size,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
@@ -506,38 +493,25 @@ class _MornyeAppleScrollCoverState extends State<MornyeAppleScrollCover> {
             ),
           ],
         ),
-        child: ClipRRect(borderRadius: BorderRadius.circular(12), child: widget.child),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: widget.child,
+        ),
       ),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _bake());
-  }
-
-  Future<void> _bake() async {
-    if (!mounted || _bakedBlur != null || _baking) return;
-    final ro = _capKey.currentContext?.findRenderObject();
-    if (ro is! RenderRepaintBoundary || ro.debugNeedsPaint) {
-      Future<void>.delayed(const Duration(milliseconds: 60), _bake);
-      return;
-    }
-    _baking = true;
-    try {
-      final raw = await ro.toImage(pixelRatio: (112.0 / widget.size).clamp(0.25, 1.0));
-      final rec = ui.PictureRecorder();
-      Canvas(rec).drawImageRect(
-        raw,
-        Rect.fromLTWH(0, 0, raw.width.toDouble(), raw.height.toDouble()),
-        const Rect.fromLTWH(0, 0, 112, 112),
-        Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 9.5, sigmaY: 9.5, tileMode: TileMode.decal),
-      );
-      final pic = rec.endRecording();
-      final img = await pic.toImage(112, 112);
-      pic.dispose();
-      raw.dispose();
-      if (!mounted) { img.dispose(); return; }
-      setState(() => _bakedBlur = img);
-    } catch (_) {
-      _baking = false;
-    }
+    _blurred = RepaintBoundary(
+      child: ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(
+          sigmaX: 22,
+          sigmaY: 22,
+          tileMode: TileMode.decal,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox.square(dimension: widget.size, child: widget.child),
+        ),
+      ),
+    );
   }
 
   @override
@@ -547,63 +521,38 @@ class _MornyeAppleScrollCoverState extends State<MornyeAppleScrollCover> {
     return AnimatedBuilder(
       animation: pos,
       builder: (context, _) {
-        final px = pos.hasContentDimensions ? pos.pixels : 0.0;
-        if (px <= 0.5) {
-          if (px < -0.5) {
-            return Transform.scale(
-              alignment: Alignment.topCenter,
-              scale: 1.0 + (-px / 420.0).clamp(0.0, 0.14),
-              child: _sharp,
-            );
-          }
-          return _sharp;
-        }
-        if (_bakedBlur == null && !_baking) _bake();
-        final t = (px / (widget.size * 1.12)).clamp(0.0, 1.0);
+        final px = pos.hasContentDimensions
+            ? pos.pixels.clamp(0.0, double.infinity)
+            : 0.0;
+        if (px <= 0.5) return _sharp;
+        final range = widget.size * 1.12;
+        final t = (px / range).clamp(0.0, 1.0);
         if (t >= 0.995) return SizedBox.square(dimension: widget.size);
         final holdY = px * (0.64 * (1.0 - t * 0.45));
         final blurMix = ((t - 0.06) / 0.58).clamp(0.0, 1.0);
-        final vis = (1.0 - Curves.easeIn.transform(((t - 0.30) / 0.70).clamp(0.0, 1.0))).clamp(0.0, 1.0);
-        final sOp = ((1.0 - blurMix) * vis).clamp(0.0, 1.0);
-        final bOp = (blurMix * vis).clamp(0.0, 1.0);
+        final fadeOut = ((t - 0.30) / 0.70).clamp(0.0, 1.0);
         return Transform.translate(
           offset: Offset(0, holdY),
-          child: Transform.scale(
-            scale: 1.0 + 0.10 * t,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (sOp > 0.01) sOp >= 0.995 ? _sharp : Opacity(opacity: sOp, child: _sharp),
-                if (bOp > 0.01 && _bakedBlur != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: RawImage(
-                      image: _bakedBlur,
-                      width: widget.size,
-                      height: widget.size,
-                      fit: BoxFit.cover,
-                      color: Colors.white.withValues(alpha: bOp),
-                      colorBlendMode: BlendMode.modulate,
+          child: Opacity(
+            opacity: (1.0 - Curves.easeIn.transform(fadeOut)).clamp(0.0, 1.0),
+            child: Transform.scale(
+              scale: 1.0 + 0.10 * t,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (blurMix < 0.99)
+                    Opacity(
+                      opacity: (1.0 - blurMix).clamp(0.0, 1.0),
+                      child: _sharp,
                     ),
-                  ),
-              ],
+                  if (blurMix > 0.01)
+                    Opacity(opacity: blurMix, child: _blurred),
+                ],
+              ),
             ),
           ),
         );
       },
     );
   }
-}
-
-class _BouncingAlbumScrollBehavior extends ScrollBehavior {
-  const _BouncingAlbumScrollBehavior();
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
-  @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) => child;
 }

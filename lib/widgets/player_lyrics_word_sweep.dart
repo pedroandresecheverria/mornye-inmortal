@@ -669,8 +669,8 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
               highlightLift: widget.liftEnabled
-                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.065)
-                        .clamp(0.0, 2.6)
+                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.042)
+                        .clamp(0.0, 1.6)
                   : 0,
               glowSigma: widget.liftEnabled && widget.glowEnabled
                   ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24
@@ -739,8 +739,8 @@ class _TimedLyricSweepPainter extends CustomPainter {
                 )
           : 0.0;
       final wordMs = timed ? (ends[index] - starts[index]).inMilliseconds : 0;
-      final holdBoost = ((wordMs - 340) / 680.0).clamp(0.18, 1.35);
-      final glow = glowSigma > 0 && timed && value > 0
+      final holdBoost = wordMs < 550 ? 0.0 : ((wordMs - 520) / 700.0).clamp(0.0, 1.15);
+      final glow = glowSigma > 0 && holdBoost > 0 && timed && value > 0
           ? (syncedLyricSegmentGlow(
                   position: position,
                   start: starts[index],
@@ -872,22 +872,6 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final shaderRect = rtl
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
-      if (isMornyeSweep) {
-        final glowBounds = box.inflate(10);
-        canvas.save();
-        canvas.translate(0, -lift);
-        canvas.saveLayer(
-          glowBounds,
-          Paint()
-            ..blendMode = BlendMode.plus
-            ..color = Color.fromRGBO(255, 255, 255, (0.42 * (1.0 - (value - 0.85).clamp(0.0, 0.15) / 0.15)).clamp(0.0, 1.0))
-            ..imageFilter = ImageFilter.blur(sigmaX: 5.8, sigmaY: 5.8),
-        );
-        canvas.clipRect(revealRect.inflate(4));
-        highlightedPainter.paint(canvas, Offset.zero);
-        canvas.restore();
-        canvas.restore();
-      }
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);

@@ -123,6 +123,8 @@ part 'queue_tab_filter_sheet.dart';
 
 const _historyItemForCompletionBridge = CompletionBridgeTracker.historyItemFor;
 
+final ValueNotifier<int> mornyeLocalSearchTrigger = ValueNotifier<int>(0);
+
 class QueueTab extends ConsumerStatefulWidget {
   final String? librarySection;
 
@@ -316,6 +318,7 @@ class _QueueTabState extends ConsumerState<QueueTab> {
   void initState() {
     super.initState();
     widget.tabActive?.addListener(_applyDefaultLibraryViewOnTabVisible);
+    mornyeLocalSearchTrigger.addListener(_focusLocalSearchFromShell);
     DownloadedEmbeddedCoverResolver.previewsCleared.addListener(
       _onEmbeddedCoverChanged,
     );
@@ -391,6 +394,7 @@ class _QueueTabState extends ConsumerState<QueueTab> {
 
   @override
   void dispose() {
+    mornyeLocalSearchTrigger.removeListener(_focusLocalSearchFromShell);
     widget.tabActive?.removeListener(_applyDefaultLibraryViewOnTabVisible);
     DownloadedEmbeddedCoverResolver.previewsCleared.removeListener(
       _onEmbeddedCoverChanged,
@@ -419,6 +423,22 @@ class _QueueTabState extends ConsumerState<QueueTab> {
         _searchQuery = normalized;
         _resetLibraryPaging();
       });
+    });
+  }
+
+  void _focusLocalSearchFromShell() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final outer = _libraryScrollKey.currentState?.outerController;
+      if (outer != null && outer.hasClients && outer.offset > 0) {
+        outer.jumpTo(0);
+      }
+      if (_libraryScrollController.hasClients && _libraryScrollController.offset > 0) {
+        _libraryScrollController.jumpTo(0);
+      }
+      _searchFieldHidden.value = false;
+      _searchFocusNode.requestFocus();
     });
   }
 
