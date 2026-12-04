@@ -236,7 +236,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   late final AnimationController _rowReveal =
       AnimationController(
           vsync: this,
-          duration: const Duration(milliseconds: 420),
+          duration: const Duration(milliseconds: 620),
         )
         ..addListener(_revealTick)
         ..addStatusListener(_revealStatusChanged);
@@ -1121,7 +1121,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     // as it arrives instead of switching ahead of the movement.
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 420);
+        : const Duration(milliseconds: 620);
 
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -1365,7 +1365,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               final useRowPlus = mornye && (!isActive || line.isBackground) && !highContrast;
               final rowPlusAlpha = line.isBackground
                   ? (isActive ? 0.50 : (index == _active + 1 ? 0.28 : 0.0))
-                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : 0.36));
+                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : (index < _active ? 0.26 : 0.36)));
               final timed =
                   isActive &&
                   (line.hasWordTiming || line.romanizationWords.isNotEmpty);
@@ -1455,17 +1455,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               : distance == 2
                               ? 3.6
                               : 4.8);
-                content = TweenAnimationBuilder<double>(
-                  tween: Tween(end: sigma),
-                  duration: motion,
-                  curve: Curves.easeInOutCubic,
+                content = LyricBlur(
+                  sigma: sigma,
+                  settled: sigma > 0.25,
+                  blendPlus: useRowPlus,
                   child: content,
-                  builder: (context, value, child) => LyricBlur(
-                    sigma: value,
-                    settled: value == sigma && value > 0.25,
-                    blendPlus: useRowPlus,
-                    child: child!,
-                  ),
                 );
                 content = FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1857,4 +1851,68 @@ class LyricsCredits extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 16),
     child: Text(_text(context), style: _style(context)),
   );
+}
+
+
+class _MornyeActiveLineIgnition extends StatefulWidget {
+  const _MornyeActiveLineIgnition({
+    required this.activeKey,
+    required this.isWordTimed,
+    required this.settledChild,
+    required this.dimChild,
+  });
+
+  final int activeKey;
+  final bool isWordTimed;
+  final Widget settledChild;
+  final Widget dimChild;
+
+  @override
+  State<_MornyeActiveLineIgnition> createState() =>
+      _MornyeActiveLineIgnitionState();
+}
+
+class _MornyeActiveLineIgnitionState extends State<_MornyeActiveLineIgnition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+  )..forward();
+
+  @override
+  void didUpdateWidget(covariant _MornyeActiveLineIgnition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activeKey != widget.activeKey) {
+      _ctrl.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, _) {
+        final raw = _ctrl.value;
+        if (raw >= 0.995) return widget.settledChild;
+        if (widget.isWordTimed) {
+          return raw < 0.26 ? widget.dimChild : widget.settledChild;
+        }
+        final t = Curves.easeOutCubic.transform(((raw - 0.34) / 0.66).clamp(0.0, 1.0));
+        if (t <= 0.01) return widget.dimChild;
+        return Stack(
+          alignment: AlignmentDirectional.topStart,
+          children: [
+            if (t < 0.99) widget.dimChild,
+            Opacity(opacity: t, child: widget.settledChild),
+          ],
+        );
+      },
+    );
+  }
 }

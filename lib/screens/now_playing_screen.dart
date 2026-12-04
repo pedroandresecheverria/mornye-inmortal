@@ -799,7 +799,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                           LinkPlayingOnLabel(
                             color: mornye ? Colors.white : null,
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: mornye ? 20 : 8),
                         ] else
                           SizedBox(
                             key: const ValueKey('link-playing-on-row'),

@@ -446,7 +446,7 @@ class MornyePlayerLayout extends ConsumerWidget {
                     foreground: foreground.onSurface,
                   ),
                 ],
-                SizedBox(height: showVolume ? 25 : 18 + headroom),
+                SizedBox(height: showVolume ? 15 : 14 + headroom),
               ],
             ),
           ),
