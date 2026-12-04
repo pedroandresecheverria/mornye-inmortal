@@ -2121,12 +2121,16 @@ class _AccordDynamicBlendBackgroundState
           sigmaY: 30.0,
           tileMode: TileMode.clamp,
         );
+      canvas.save();
+      canvas.translate(0, _texSize);
+      canvas.scale(1.0, -1.0);
       canvas.drawImageRect(
         src,
         srcRect,
         const Rect.fromLTWH(-12, -12, _texSize + 24, _texSize + 24),
         paint,
       );
+      canvas.restore();
     } else {
       const fullBounds = Rect.fromLTWH(0, 0, _texSize, _texSize);
       canvas.saveLayer(fullBounds, Paint());
@@ -2426,38 +2430,18 @@ class _AccordBlendPainter extends CustomPainter {
       );
     canvas.drawRect(bounds, ambientPaint);
 
-    final meshProg = _AppleIosMeshCache.program;
-    void drawMeshLayer(dynamic tex, double alpha) {
-      if (meshProg != null) {
-        final cols = _AppleIosMeshCache.colorsFor(tex.be as ui.Image, deepTint);
-        final sh = meshProg.fragmentShader();
-        sh.setFloat(0, size.width);
-        sh.setFloat(1, size.height);
-        sh.setFloat(2, frameRad);
-        var idx = 3;
-        for (final c in cols) {
-          sh.setFloat(idx++, c.r);
-          sh.setFloat(idx++, c.g);
-          sh.setFloat(idx++, c.b);
-          sh.setFloat(idx++, 1.0);
-        }
-        final p = Paint()..shader = sh;
-        if (alpha < 0.999) {
-          p.color = Color.fromRGBO(255, 255, 255, alpha);
-        }
-        canvas.drawRect(bounds, p);
-      } else {
-        _drawSet(canvas, size, tex, alpha, tsRad, beRad, frameRad);
-      }
-    }
+    final dtH = HSLColor.fromColor(deepTint);
+    mornyeNowPlayingLiveTint.value = dtH.saturation >= 0.06
+        ? dtH.withSaturation((dtH.saturation * 1.35).clamp(0.38, 0.88)).withLightness(0.32).toColor()
+        : const Color(0xFF242428);
     if (prevTex != null && eased < 1.0) {
-      drawMeshLayer(prevTex, 1.0);
+      _drawSet(canvas, size, prevTex, 1.0, tsRad, beRad, frameRad);
     }
     if (currentTex != null) {
-      drawMeshLayer(currentTex, eased);
+      _drawSet(canvas, size, currentTex, eased, tsRad, beRad, frameRad);
     }
 
-    final overlayAlpha = shallowBlur ? 0.36 : 0.24;
+    final overlayAlpha = shallowBlur ? 0.40 : 0.24;
     canvas.drawRect(
       bounds,
       Paint()..color = Color.fromRGBO(0, 0, 0, overlayAlpha),

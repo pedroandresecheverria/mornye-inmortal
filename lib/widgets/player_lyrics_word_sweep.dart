@@ -79,7 +79,7 @@ class _WordHighlightedLyricLineState
 
   late Duration _anchorPosition;
   Duration _anchorElapsed = Duration.zero;
-  bool _playing = false;
+  bool _playing = widget.liftEnabled && widget.glowEnabled;
   bool _loading = false;
   double _speed = 1;
 
@@ -818,7 +818,8 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.saveLayer(
         bounds,
         Paint()
-          ..color = Color.fromRGBO(0, 0, 0, 0.55 * glow)
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, (0.58 * glow).clamp(0.0, 1.0))
           ..imageFilter = ImageFilter.blur(
             sigmaX: glowSigma,
             sigmaY: glowSigma,

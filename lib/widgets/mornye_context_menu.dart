@@ -544,11 +544,7 @@ class _MenuSurface extends StatelessWidget {
       smoothCorners: true,
       highlightBorder: true,
       highlightIntensity: 0.4,
-      tintColor: theme.extension<MornyeTheme>()?.chromeSurface != null
-          ? null
-          : dark
-          ? const Color(0xff414141)
-          : Colors.white,
+      tintColor: theme.extension<MornyeTheme>()?.chromeSurface ?? (dark ? const Color(0xff414141) : Colors.white),
       tintOpacity: dark
           ? 0.80 - 0.20 * (theme.extension<MornyeTheme>()?.glassClarity ?? 0)
           : 0.80,
@@ -601,7 +597,15 @@ class MornyeContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final alb = mornyeActiveAlbumTint.value; final theme = inheritSurface ? Theme.of(context) : MornyeTheme.fromContext(context, brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : null, chromeSurface: Theme.of(context).extension()?.chromeSurface ?? alb?.color);
+    final explicitChrome = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
+    final alb = explicitChrome != null ? null : mornyeActiveAlbumTint.value;
+    final theme = inheritSurface
+        ? Theme.of(context)
+        : MornyeTheme.fromContext(
+            context,
+            brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : Brightness.dark,
+            chromeSurface: explicitChrome ?? alb?.color,
+          );
     final dark = theme.brightness == Brightness.dark;
     final visibleGroups = groups.where((group) => group.isNotEmpty).toList();
     final shortcuts = quickActions.isEmpty

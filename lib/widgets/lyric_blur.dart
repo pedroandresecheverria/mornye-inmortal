@@ -20,11 +20,13 @@ class LyricBlur extends StatelessWidget {
     super.key,
     required this.sigma,
     required this.settled,
+    this.blendPlus = false,
     required this.child,
   });
 
   final double sigma;
   final bool settled;
+  final bool blendPlus;
   final Widget child;
 
   /// The [AnimatedSwitcher] fade for content under a [LyricBlur]. The fade
@@ -44,6 +46,7 @@ class LyricBlur extends StatelessWidget {
     child: _BlurSnapshot(
       sigma: settled ? sigma : 0,
       devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      blendPlus: blendPlus,
       source: child,
       child: child,
     ),
@@ -54,17 +57,19 @@ class _BlurSnapshot extends SingleChildRenderObjectWidget {
   const _BlurSnapshot({
     required this.sigma,
     required this.devicePixelRatio,
+    this.blendPlus = false,
     required this.source,
     required super.child,
   });
 
   final double sigma;
   final double devicePixelRatio;
+  final bool blendPlus;
   final Widget source;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      RenderLyricBlurSnapshot(sigma, devicePixelRatio, source);
+      RenderLyricBlurSnapshot(sigma, devicePixelRatio, source, blendPlus);
 
   @override
   void updateRenderObject(
@@ -73,6 +78,7 @@ class _BlurSnapshot extends SingleChildRenderObjectWidget {
   ) => renderObject
     ..sigma = sigma
     ..devicePixelRatio = devicePixelRatio
+    ..blendPlus = blendPlus
     ..source = source;
 }
 
@@ -81,7 +87,14 @@ class _BlurSnapshot extends SingleChildRenderObjectWidget {
 /// boundary.
 class RenderLyricBlurSnapshot extends RenderProxyBox
     with WidgetsBindingObserver {
-  RenderLyricBlurSnapshot(this._sigma, this._devicePixelRatio, this._source);
+  RenderLyricBlurSnapshot(this._sigma, this._devicePixelRatio, this._source, [this._blendPlus = false]);
+
+  bool _blendPlus;
+  set blendPlus(bool value) {
+    if (value == _blendPlus) return;
+    _blendPlus = value;
+    markNeedsPaint();
+  }
 
   double _sigma;
   set sigma(double value) {
@@ -155,7 +168,7 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
         snapshot,
         Offset.zero & bounds.size * _devicePixelRatio,
         bounds,
-        Paint()..filterQuality = FilterQuality.low,
+        Paint()..filterQuality = FilterQuality.low..blendMode = _blendPlus ? BlendMode.plus : BlendMode.srcOver,
       );
       return;
     }
