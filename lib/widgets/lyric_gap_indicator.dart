@@ -74,11 +74,11 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator> {
                   if (reduceMotion || widget.position != null || !animate) {
                     return child!;
                   }
-                  final phase = (_pulse.value * 2 * math.pi) - (index * 0.85);
-                  final wave = math.max(0.0, math.sin(phase));
+                  final wave = math.sin(math.pi * _pulse.value);
+                  final jump = wave * wave;
                   return Transform.translate(
-                    offset: Offset(0, -6.5 * (wave * wave)),
-                    child: Transform.scale(scale: 1.0 + 0.22 * wave, child: child),
+                    offset: Offset(0, -5.2 * jump),
+                    child: Transform.scale(scale: 1.0 + 0.17 * jump, child: child),
                   );
                 },
                 child: CustomPaint(
