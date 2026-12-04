@@ -543,11 +543,9 @@ class _MenuSurface extends StatelessWidget {
       radius: radius,
       smoothCorners: true,
       highlightBorder: true,
-      highlightIntensity: 0.4,
+      highlightIntensity: 0.16,
       tintColor: theme.extension<MornyeTheme>()?.chromeSurface ?? (dark ? const Color(0xff414141) : Colors.white),
-      tintOpacity: dark
-          ? 0.80 - 0.20 * (theme.extension<MornyeTheme>()?.glassClarity ?? 0)
-          : 0.80,
+      tintOpacity: dark ? 0.85 : 0.84,
       child: child,
     );
     final flight = _MenuFlight.maybeOf(context);

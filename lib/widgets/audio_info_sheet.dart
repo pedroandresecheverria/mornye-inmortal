@@ -64,18 +64,20 @@ Future<void> showAudioInfoSheet(
       final liveC = mornyeNowPlayingLiveTint.value ?? baseC;
       final lh = HSLColor.fromColor(liveC);
       final tintBase = lh.saturation < 0.06
-          ? const Color(0xFF1E1E22)
-          : lh.withSaturation((lh.saturation * 1.15).clamp(0.38, 0.86)).withLightness(0.18).toColor();
-      final cardFill = lh.saturation < 0.06
-          ? const Color(0xFF28282E)
-          : lh.withSaturation((lh.saturation * 0.95).clamp(0.28, 0.76)).withLightness(0.24).toColor();
+          ? const Color(0xFF222226)
+          : Color.lerp(
+              const Color(0xFF1E1E22),
+              lh.withSaturation((lh.saturation * 0.72).clamp(0.20, 0.52)).withLightness(0.22).toColor(),
+              0.58,
+            )!;
+      final cardFill = Color.lerp(tintBase, Colors.white, 0.08)!;
       final baseTheme = Theme.of(context);
       final tintedScheme = baseTheme.colorScheme.copyWith(
-        surface: tintBase.withValues(alpha: 0.88),
-        surfaceContainerLowest: tintBase.withValues(alpha: 0.88),
-        surfaceContainerLow: tintBase.withValues(alpha: 0.88),
-        surfaceContainer: cardFill.withValues(alpha: 0.72),
-        surfaceContainerHigh: cardFill.withValues(alpha: 0.78),
+        surface: tintBase.withValues(alpha: 0.72),
+        surfaceContainerLowest: tintBase.withValues(alpha: 0.72),
+        surfaceContainerLow: tintBase.withValues(alpha: 0.72),
+        surfaceContainer: cardFill.withValues(alpha: 0.56),
+        surfaceContainerHigh: cardFill.withValues(alpha: 0.62),
       );
       return Theme(
         data: baseTheme.copyWith(
@@ -85,7 +87,7 @@ Future<void> showAudioInfoSheet(
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: tintBase.withValues(alpha: 0.86),
+            color: tintBase.withValues(alpha: 0.72),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: AppScrollableSheet(

@@ -311,7 +311,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final target = List.generate(_lines.length, (index) {
       final line = _lines[index];
       if (line.text.isEmpty) return _activeLines.contains(index) ? 1.0 : 0.0;
-      if (line.isBackground) return 1.0;
+      if (line.isBackground) return (index == _active || index == _active + 1) ? 1.0 : 0.0;
       return 1.0;
     });
     if (immediate || MediaQuery.disableAnimationsOf(context)) {
@@ -1389,8 +1389,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                     context,
                     background: line.isBackground,
                   ).copyWith(
-                    color: mornye && !isActive && !highContrast ? null : color,
-                    foreground: mornye && !isActive && !highContrast
+                    color: mornye && (!isActive || line.isBackground) && !highContrast ? null : color,
+                    foreground: mornye && (!isActive || line.isBackground) && !highContrast
                         ? (Paint()..blendMode = BlendMode.plus..color = Colors.white)
                         : null,
                   ),
@@ -1450,7 +1450,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   builder: (context, value, child) => LyricBlur(
                     sigma: value,
                     settled: value == sigma && value > 0.25,
-                    blendPlus: mornye && !isActive && !highContrast,
+                    blendPlus: mornye && (!isActive || line.isBackground) && !highContrast,
                     child: child!,
                   ),
                 );
@@ -1503,7 +1503,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       curve: Curves.easeOutCubic,
                       child: AnimatedOpacity(
                         opacity: mornye
-                            ? (line.isBackground ? ((isActive || index == _active + 1) ? 1.0 : 0.0) : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.56 : 0.36)))
+                            ? (line.isBackground ? (isActive ? 0.52 : (index == _active + 1 ? 0.30 : 0.0)) : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.56 : 0.36)))
                             : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same

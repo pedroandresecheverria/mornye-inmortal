@@ -1865,10 +1865,10 @@ class _AccordDynamicBlendBackgroundState
 
   // Exact Android ColorMatrix.setSaturation(2.5f) used by Accord BlendView.kt
   static const _accordSaturationFilter = ColorFilter.matrix(<double>[
-    2.9918, -1.6457, -0.1661, 0.0, -22.95,
-    -0.4892, 1.8353, -0.1661, 0.0, -22.95,
-    -0.4892, -1.6457, 3.3149, 0.0, -22.95,
-    0.0, 0.0, 0.0, 1.0, 0.0,
+    2.1805, -1.0725, -0.1080, 0, 0,
+    -0.3195, 1.4275, -0.1080, 0, 0,
+    -0.3195, -1.0725, 2.3920, 0, 0,
+    0, 0, 0, 1, 0,
   ]);
 
   late final Ticker _ticker = createTicker(_onTick);
@@ -2121,16 +2121,12 @@ class _AccordDynamicBlendBackgroundState
           sigmaY: 30.0,
           tileMode: TileMode.clamp,
         );
-      canvas.save();
-      canvas.translate(0, _texSize);
-      canvas.scale(1.0, -1.0);
       canvas.drawImageRect(
         src,
         srcRect,
         const Rect.fromLTWH(-12, -12, _texSize + 24, _texSize + 24),
         paint,
       );
-      canvas.restore();
     } else {
       const fullBounds = Rect.fromLTWH(0, 0, _texSize, _texSize);
       canvas.saveLayer(fullBounds, Paint());

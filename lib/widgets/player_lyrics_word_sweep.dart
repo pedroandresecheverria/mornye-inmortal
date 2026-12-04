@@ -795,9 +795,23 @@ class _TimedLyricSweepPainter extends CustomPainter {
 
     // Move both colors together, so a raised highlight never leaves a dim
     // duplicate behind. Most words share the resting or completed position.
+    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x44FFFFFF);
     if (highlightLift > 0) {
       for (final entry in pendingPaths.entries) {
-        _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        if (isMornyeSweep) {
+          canvas.save();
+          canvas.translate(0, -entry.key);
+          canvas.clipPath(entry.value, doAntiAlias: false);
+          canvas.saveLayer(
+            entry.value.getBounds().inflate(2),
+            Paint()..blendMode = BlendMode.plus,
+          );
+          pendingPainter.paint(canvas, Offset.zero);
+          canvas.restore();
+          canvas.restore();
+        } else {
+          _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        }
       }
     } else {
       if (pendingPainter.text?.style?.color == const Color(0x44FFFFFF)) {
@@ -856,6 +870,22 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final shaderRect = rtl
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
+      if (isMornyeSweep) {
+        final glowBounds = box.inflate(10);
+        canvas.save();
+        canvas.translate(0, -lift);
+        canvas.saveLayer(
+          glowBounds,
+          Paint()
+            ..blendMode = BlendMode.plus
+            ..color = Color.fromRGBO(255, 255, 255, (0.48 * (1.0 - (value - 0.85).clamp(0.0, 0.15) / 0.15)).clamp(0.0, 1.0))
+            ..imageFilter = ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+        );
+        canvas.clipRect(revealRect.inflate(4));
+        highlightedPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+        canvas.restore();
+      }
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
