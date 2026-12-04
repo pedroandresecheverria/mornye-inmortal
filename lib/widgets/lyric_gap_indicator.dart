@@ -24,16 +24,22 @@ class LyricGapIndicator extends ConsumerStatefulWidget {
 }
 
 class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
-    with SingleTickerProviderStateMixin {
-  final _pulse = DecorativePhase(const Duration(milliseconds: 2400));
+    with TickerProviderStateMixin {
+  // Apple Music Sing / Beautiful Lyrics reverse-engineered 3.2s breathing cycle
+  final _breathe = DecorativePhase(const Duration(milliseconds: 3200));
+  late final _enterCtrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  )..forward();
   late final _exitCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: const Duration(milliseconds: 260),
   );
 
   @override
   void dispose() {
-    _pulse.dispose();
+    _breathe.dispose();
+    _enterCtrl.dispose();
     _exitCtrl.dispose();
     super.dispose();
   }
@@ -41,13 +47,18 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
   @override
   Widget build(BuildContext context) {
     final Duration pos = widget.position ?? ref.watch(playbackPositionProvider);
-    final progress = syncedLyricSegmentProgress(position: pos, start: widget.start, end: widget.end);
+    final progress = syncedLyricSegmentProgress(
+      position: pos,
+      start: widget.start,
+      end: widget.end,
+    );
     final remMs = (widget.end - pos).inMilliseconds;
-    if (widget.position == null && remMs <= 260) {
+    if (widget.position == null && remMs <= 240) {
       if (!_exitCtrl.isAnimating && _exitCtrl.value == 0.0) _exitCtrl.forward();
-    } else if (_exitCtrl.value > 0.0 && remMs > 420) {
+    } else if (_exitCtrl.value > 0.0 && remMs > 400) {
       _exitCtrl.value = 0.0;
     }
+
     final reduce = MediaQuery.disableAnimationsOf(context);
     final animate = ref.watch(playbackPlayingProvider) &&
         !ref.watch(playbackLoadingProvider) &&
@@ -56,55 +67,71 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
         pos >= widget.start &&
         pos < widget.end;
     if (animate && TickerMode.valuesOf(context).enabled && _exitCtrl.value < 1.0) {
-      _pulse.start();
+      _breathe.start();
     } else {
-      _pulse.stop();
+      _breathe.stop();
     }
     final mornye = context.isMornye;
+
     return Semantics(
       label: context.l10n.nowPlayingInstrumental,
       value: '${(progress * 100).round()}%',
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: AnimatedBuilder(
-          animation: Listenable.merge([_pulse, _exitCtrl]),
+          animation: Listenable.merge([_breathe, _enterCtrl, _exitCtrl]),
           builder: (context, _) {
-            final t = _exitCtrl.value;
-            if (t >= 0.995) return const SizedBox(width: 44, height: 14);
-            final br = (!animate || reduce) ? 0.0 : (0.5 - 0.5 * math.cos(2 * math.pi * _pulse.value));
-            // Se encogen ~15% mas (0.78) y se expanden +5% mas (1.13)
-            final liveBase = 0.78 + 0.35 * br;
-            // Al final: NO desaparece suave con fade, hace una ultima expansion fuerte (1.20) y se encoge hasta 0 desapareciendo
-            final double dotScale;
-            if (t <= 0.0) {
-              dotScale = liveBase;
-            } else if (t < 0.34) {
-              final up = Curves.easeOutCubic.transform(t / 0.34);
-              dotScale = liveBase + (1.20 - liveBase) * up;
+            final exitT = _exitCtrl.value;
+            if (exitT >= 0.995) return const SizedBox(width: 44, height: 14);
+
+            // 1. Entrada elastica suave + respiracion sinusoidal del contenedor (0.88 <-> 1.06)
+            final enterScale = Curves.easeOutBack.transform(_enterCtrl.value).clamp(0.0, 1.12);
+            final wave = (!animate || reduce)
+                ? 0.5
+                : (0.5 - 0.5 * math.cos(2 * math.pi * _breathe.value));
+            final idleScale = 0.88 + 0.18 * wave;
+
+            // 2. Salida Apple Music: pequeño anticipation swell (hasta 1.12) y colapso elastico directo a 0
+            final double containerScale;
+            if (exitT <= 0.0) {
+              containerScale = idleScale * enterScale;
+            } else if (exitT < 0.28) {
+              final up = Curves.easeOut.transform(exitT / 0.28);
+              containerScale = idleScale + (1.12 - idleScale) * up;
             } else {
-              final down = Curves.easeInBack.transform((t - 0.34) / 0.66).clamp(0.0, 1.0);
-              dotScale = 1.20 * (1.0 - down);
+              final down = Curves.easeInCubic.transform((exitT - 0.28) / 0.72);
+              containerScale = 1.12 * (1.0 - down);
             }
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < 3; i++) ...[
-                  if (i > 0) const SizedBox(width: 6.0),
-                  SizedBox.square(
-                    dimension: 13.0,
-                    child: Center(
-                      child: Transform.scale(
-                        alignment: Alignment.center,
-                        scale: dotScale.clamp(0.0, 1.3),
-                        child: CustomPaint(
-                          size: const Size(10.5, 10.5),
-                          painter: _DotP((progress * 3 - i).clamp(0.0, 1.0), mornye),
-                        ),
-                      ),
+
+            return Transform.scale(
+              alignment: Alignment.centerLeft,
+              scale: containerScale.clamp(0.0, 1.25),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    if (i > 0) const SizedBox(width: 6.0),
+                    Builder(
+                      builder: (_) {
+                        // Progreso individual por punto (0..1) + micro-impulso suave mientras ese punto se llena
+                        final seg = (progress * 3.0 - i).clamp(0.0, 1.0);
+                        final activeBump = math.sin(seg * math.pi) * 0.09;
+                        return Transform.scale(
+                          alignment: Alignment.center,
+                          scale: 1.0 + activeBump,
+                          child: CustomPaint(
+                            size: const Size(10.0, 10.0),
+                            painter: _AppleSingDotPainter(
+                              fill: seg,
+                              blendPlus: mornye,
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             );
           },
         ),
@@ -113,22 +140,26 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
   }
 }
 
-class _DotP extends CustomPainter {
-  const _DotP(this.fill, this.plus);
+class _AppleSingDotPainter extends CustomPainter {
+  const _AppleSingDotPainter({required this.fill, required this.blendPlus});
   final double fill;
-  final bool plus;
+  final bool blendPlus;
+
   @override
-  void paint(Canvas c, Size s) {
-    final a = (0.28 + 0.72 * Curves.easeOut.transform(fill)).clamp(0.0, 1.0);
-    c.drawCircle(
-      s.center(Offset.zero),
-      s.width * 0.5,
+  void paint(Canvas canvas, Size size) {
+    final eased = Curves.easeInOut.transform(fill);
+    final alpha = (0.24 + 0.74 * eased).clamp(0.0, 1.0);
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      size.width * 0.5,
       Paint()
         ..isAntiAlias = true
-        ..blendMode = (plus && fill < 0.96) ? BlendMode.plus : BlendMode.srcOver
-        ..color = Colors.white.withValues(alpha: a),
+        ..blendMode = (blendPlus && fill < 0.96) ? BlendMode.plus : BlendMode.srcOver
+        ..color = Colors.white.withValues(alpha: alpha),
     );
   }
+
   @override
-  bool shouldRepaint(covariant _DotP o) => o.fill != fill || o.plus != plus;
+  bool shouldRepaint(covariant _AppleSingDotPainter old) =>
+      old.fill != fill || old.blendPlus != blendPlus;
 }

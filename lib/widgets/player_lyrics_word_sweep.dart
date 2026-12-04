@@ -413,9 +413,10 @@ class _WordHighlightedLyricLineState
     TextAlign? textAlign,
   }) {
     final mornye = context.isMornye;
-    final highlightedColor = mornye ? Colors.white : widget.colorScheme.onSurface;
+    final isBg = widget.line.isBackground;
+    final highlightedColor = mornye ? (isBg ? const Color(0x61FFFFFF) : Colors.white) : widget.colorScheme.onSurface;
     final pendingColor = mornye
-        ? const Color(0x4DFFFFFF)
+        ? (isBg ? const Color(0x2EFFFFFF) : const Color(0x4DFFFFFF))
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
     return _SweepingTimedLyricText(
       segments: [for (final word in words) word.text],
@@ -668,7 +669,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               repaint: widget.repaint,
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
-              highlightLift: 0.0,
+              highlightLift: widget.liftEnabled ? (isBg ? 0.9 : 1.55) : 0.0,
               glowSigma: widget.glowEnabled ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24 : 0.0,
             ),
           ),
@@ -788,7 +789,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
 
     // Move both colors together, so a raised highlight never leaves a dim
     // duplicate behind. Most words share the resting or completed position.
-    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF);
+    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF) || pendingPainter.text?.style?.color == const Color(0x2EFFFFFF);
     if (highlightLift > 0) {
       if (isMornyeSweep) {
         canvas.saveLayer(
@@ -837,7 +838,13 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.restore();
     }
     for (final entry in completedPaths.entries) {
-      _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
+      if (pendingPainter.text?.style?.color == const Color(0x2EFFFFFF)) {
+          canvas.saveLayer(entry.value.getBounds().inflate(2), Paint()..blendMode = BlendMode.plus);
+          _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
+          canvas.restore();
+        } else {
+          _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
+        }
     }
 
     for (final (box, value, lift, feather, rtl) in partialBoxes) {
@@ -865,7 +872,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
-      canvas.saveLayer(revealRect, Paint());
+      canvas.saveLayer(revealRect, Paint()..blendMode = (pendingPainter.text?.style?.color == const Color(0x2EFFFFFF)) ? BlendMode.plus : BlendMode.srcOver);
       highlightedPainter.paint(canvas, Offset.zero);
       final mask = Paint()
         ..blendMode = BlendMode.dstIn

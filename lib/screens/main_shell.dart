@@ -543,15 +543,6 @@ class _MainShellState extends ConsumerState<MainShell>
       settingsProvider.select((s) => s.showExtensionStore),
     );
     _mornyeChrome.expand();
-    if (context.isMornye && _tabForIndex(index, showStore) == ShellTab.search) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      _libraryTabNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-      if (_currentIndex != 1) {
-        _onNavTap(1, resetHome: false);
-      }
-      mornyeLocalSearchTrigger.value++;
-      return;
-    }
     if (index == 0 && resetHome && (context.isMornye || _currentIndex == 0)) {
       _resetHomeToMain();
     }
