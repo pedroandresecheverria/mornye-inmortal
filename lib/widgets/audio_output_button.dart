@@ -295,7 +295,7 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
     final fa = widget.fadeAlpha.clamp(0.0, 1.0);
     if (fa <= 0.005) return const SizedBox(width: 48, height: 48);
     final lblStyle = TextStyle(
-      fontSize: 9.5, fontWeight: FontWeight.w500, letterSpacing: -0.1, height: 1.0,
+      fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: -0.15, height: 1.05,
       foreground: Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, 0.57 * fa),
     );
     return Tooltip(
@@ -311,7 +311,7 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
               CustomPaint(size: const Size(25, 25), painter: _AppleAudioRoutePainter(kind: k, fadeAlpha: fa)),
               if (lbl != null)
                 Positioned(
-                  bottom: -6, width: 112,
+                  bottom: -9, width: 128,
                   child: Text(lbl, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: lblStyle),
                 ),
             ],

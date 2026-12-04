@@ -375,13 +375,13 @@ class _MornyePlayerQueueState extends ConsumerState<MornyePlayerQueue> {
                       item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: type.bodyLarge?.copyWith(color: Colors.white),
+                      style: type.bodyLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
                     ),
                     subtitle: Text(
                       item.artist ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: type.bodySmall?.copyWith(color: Colors.white70),
+                      style: type.bodySmall?.copyWith(color: Colors.white70, fontWeight: FontWeight.w500),
                     ),
                     trailing: locked
                         ? null

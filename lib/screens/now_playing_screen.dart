@@ -2437,7 +2437,7 @@ class _AccordBlendPainter extends CustomPainter {
       _drawSet(canvas, size, currentTex, eased, tsRad, beRad, frameRad);
     }
 
-    final overlayAlpha = shallowBlur ? 0.40 : 0.24;
+    final overlayAlpha = shallowBlur ? 0.44 : 0.47;
     canvas.drawRect(
       bounds,
       Paint()..color = Color.fromRGBO(0, 0, 0, overlayAlpha),

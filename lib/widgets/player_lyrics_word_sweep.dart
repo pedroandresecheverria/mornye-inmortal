@@ -878,8 +878,8 @@ class _TimedLyricSweepPainter extends CustomPainter {
           glowBounds,
           Paint()
             ..blendMode = BlendMode.plus
-            ..color = Color.fromRGBO(255, 255, 255, (0.48 * (1.0 - (value - 0.85).clamp(0.0, 0.15) / 0.15)).clamp(0.0, 1.0))
-            ..imageFilter = ImageFilter.blur(sigmaX: 5.0, sigmaY: 5.0),
+            ..color = Color.fromRGBO(255, 255, 255, (0.62 * (1.0 - (value - 0.85).clamp(0.0, 0.15) / 0.15)).clamp(0.0, 1.0))
+            ..imageFilter = ImageFilter.blur(sigmaX: 5.8, sigmaY: 5.8),
         );
         canvas.clipRect(revealRect.inflate(4));
         highlightedPainter.paint(canvas, Offset.zero);

@@ -1,3 +1,4 @@
+import 'package:mornye/screens/now_playing_screen.dart' show mornyeNowPlayingLiveTint;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -545,7 +546,7 @@ class _MenuSurface extends StatelessWidget {
       highlightBorder: true,
       highlightIntensity: 0.16,
       tintColor: theme.extension<MornyeTheme>()?.chromeSurface ?? (dark ? const Color(0xff414141) : Colors.white),
-      tintOpacity: dark ? 0.85 : 0.84,
+      tintOpacity: dark ? 0.90 : 0.88,
       child: child,
     );
     final flight = _MenuFlight.maybeOf(context);
@@ -596,13 +597,22 @@ class MornyeContextMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final explicitChrome = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
-    final alb = explicitChrome != null ? null : mornyeActiveAlbumTint.value;
+    final liveNP = mornyeNowPlayingLiveTint.value;
+    Color? richPopupTint = explicitChrome;
+    if (richPopupTint == null && liveNP != null) {
+      final h = HSLColor.fromColor(liveNP);
+      final satC = h.saturation < 0.06
+          ? const Color(0xFF242428)
+          : h.withSaturation((h.saturation * 1.25).clamp(0.42, 0.88)).withLightness(0.26).toColor();
+      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.84), const Color(0xFF141418));
+    }
+    final alb = richPopupTint != null ? null : mornyeActiveAlbumTint.value;
     final theme = inheritSurface
         ? Theme.of(context)
         : MornyeTheme.fromContext(
             context,
             brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : Brightness.dark,
-            chromeSurface: explicitChrome ?? alb?.color,
+            chromeSurface: richPopupTint ?? alb?.color,
           );
     final dark = theme.brightness == Brightness.dark;
     final visibleGroups = groups.where((group) => group.isNotEmpty).toList();
