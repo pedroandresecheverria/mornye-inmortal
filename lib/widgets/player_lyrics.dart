@@ -1328,11 +1328,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.8);
 
               if (line.text.isEmpty) {
-                if (mornye && line.isBackground) {
-                final bgShow = isActive || index == _active + 1;
-                content = _DelayedBgVocal(show: bgShow, child: content);
-              }
-              return _revealRow(
+                return _revealRow(
                   index,
                   textAlign,
                   lineDirection,
@@ -1369,7 +1365,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               final useRowPlus = mornye && (!isActive || line.isBackground) && !highContrast;
               final rowPlusAlpha = line.isBackground
                   ? (isActive ? 0.36 : (index == _active + 1 ? 0.28 : 0.0))
-                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : 0.36));
+                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : (index < _active ? 0.28 : 0.36)));
               final timed =
                   isActive &&
                   (line.hasWordTiming || line.romanizationWords.isNotEmpty);
@@ -1432,6 +1428,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 ),
               );
               if (mornye) {
+                content = AnimatedScale(
+                  scale: isActive ? 1.0 : 0.97,
+                  alignment: textAlign == TextAlign.right
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  duration: const Duration(milliseconds: 350),
+                  curve: const Cubic(0.4, 0.2, 0.0, 1.0),
+                  child: content,
+                );
                 final activeLead = active < 0 ? -1 : _focus;
                 final distance = activeLead < 0
                     ? row + 1
@@ -1477,6 +1482,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 previousProgress: _previousScrollMotionProgress,
                 child: content,
               );
+              if (mornye && line.isBackground) {
+                final bgShow = isActive || index == _active + 1;
+                content = _DelayedBgVocal(show: bgShow, child: content);
+              }
               return _revealRow(
                 index,
                 textAlign,

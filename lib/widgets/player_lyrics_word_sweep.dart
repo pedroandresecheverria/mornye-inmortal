@@ -416,7 +416,7 @@ class _WordHighlightedLyricLineState
     final isBg = widget.line.isBackground;
     final highlightedColor = mornye ? (isBg ? const Color(0x5CFFFFFF) : Colors.white) : widget.colorScheme.onSurface;
     final pendingColor = mornye
-        ? (isBg ? const Color(0x38FFFFFF) : const Color(0x4DFFFFFF))
+        ? (isBg ? const Color(0x36FFFFFF) : const Color(0x4DFFFFFF))
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
     return _SweepingTimedLyricText(
       segments: [for (final word in words) word.text],
@@ -669,7 +669,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               repaint: widget.repaint,
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
-              highlightLift: 0.0,
+              highlightLift: widget.liftEnabled ? (widget.pendingColor == const Color(0x36FFFFFF) ? 0.8 : 1.35) : 0.0,
               glowSigma: widget.glowEnabled ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24 : 0.0,
             ),
           ),
@@ -789,7 +789,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
 
     // Move both colors together, so a raised highlight never leaves a dim
     // duplicate behind. Most words share the resting or completed position.
-    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF) || pendingPainter.text?.style?.color == const Color(0x38FFFFFF);
+    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF) || pendingPainter.text?.style?.color == const Color(0x36FFFFFF);
     if (highlightLift > 0) {
       if (isMornyeSweep) {
         canvas.saveLayer(
@@ -866,7 +866,7 @@ class _TimedLyricSweepPainter extends CustomPainter {
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
-      canvas.saveLayer(revealRect, Paint()..blendMode = (pendingPainter.text?.style?.color == const Color(0x38FFFFFF)) ? BlendMode.plus : BlendMode.srcOver);
+      canvas.saveLayer(revealRect, Paint()..blendMode = (pendingPainter.text?.style?.color == const Color(0x36FFFFFF)) ? BlendMode.plus : BlendMode.srcOver);
       highlightedPainter.paint(canvas, Offset.zero);
       final mask = Paint()
         ..blendMode = BlendMode.dstIn

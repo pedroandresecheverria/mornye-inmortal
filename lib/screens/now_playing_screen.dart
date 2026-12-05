@@ -2122,7 +2122,7 @@ class _AccordDynamicBlendBackgroundState
         ..imageFilter = ui.ImageFilter.blur(
           sigmaX: 30.0,
           sigmaY: 30.0,
-          tileMode: TileMode.clamp,
+          tileMode: TileMode.mirror,
         );
       canvas.drawImageRect(
         src,
@@ -2431,7 +2431,7 @@ class _AccordBlendPainter extends CustomPainter {
 
     final dtH = HSLColor.fromColor(deepTint);
     mornyeNowPlayingLiveTint.value = dtH.saturation >= 0.06
-        ? dtH.withSaturation((dtH.saturation * 0.72).clamp(0.16, 0.45)).withLightness(0.15).toColor()
+        ? Color.alphaBlend(dtH.withSaturation((dtH.saturation * 0.55).clamp(0.10, 0.34)).withLightness(0.14).toColor().withValues(alpha: 0.42), const Color(0xFF222225))
         : const Color(0xFF242428);
     if (prevTex != null && eased < 1.0) {
       _drawSet(canvas, size, prevTex, 1.0, tsRad, beRad, frameRad);
@@ -2440,10 +2440,18 @@ class _AccordBlendPainter extends CustomPainter {
       _drawSet(canvas, size, currentTex, eased, tsRad, beRad, frameRad);
     }
 
-    final overlayAlpha = darkMode ? (shallowBlur ? 0.34 : 0.51) : (shallowBlur ? 0.18 : 0.25);
+    // Cupertino BlendView exact frontShadeColor (#66000000 dark / #59000000 light) + subtle SoftLight depth
+    final overlayAlpha = darkMode ? (shallowBlur ? 0.36 : 0.40) : (shallowBlur ? 0.28 : 0.35);
     canvas.drawRect(
       bounds,
       Paint()..color = Color.fromRGBO(0, 0, 0, overlayAlpha),
+    );
+    final softWave = 0.5 + 0.5 * math.cos(tsRad * 2.0);
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..blendMode = BlendMode.softLight
+        ..color = Color.fromRGBO(0, 0, 0, (0.08 + 0.08 * softWave)),
     );
   }
 
