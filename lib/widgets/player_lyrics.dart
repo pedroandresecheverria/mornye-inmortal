@@ -151,6 +151,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   late LyricDisplayLayout _displayLayout;
   late List<GlobalKey> _lineKeys;
   int _active = -1;
+  int _justFinishedLine = -1;
+  int _finishToken = 0;
   Set<int> _activeLines = {};
 
   /// The line the view scrolls to; see [_focusFor].
@@ -687,6 +689,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (!mounted) return;
     final activeLines = _timeline.activeIndices(position, active);
     final indexChanged = active != _active;
+    final previousActive = _active;
     final previousFocus = _focus;
     if (!indexChanged &&
         activeLines.length == _activeLines.length &&
@@ -694,6 +697,17 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       return;
     }
     final focus = _focusFor(active, activeLines, position);
+    if (indexChanged && previousActive >= 0 && active > previousActive) {
+      _justFinishedLine = previousActive;
+      final tok = ++_finishToken;
+      Future<void>.delayed(const Duration(milliseconds: 380), () {
+        if (mounted && _finishToken == tok && _justFinishedLine != -1) {
+          setState(() => _justFinishedLine = -1);
+        }
+      });
+    } else if (indexChanged) {
+      _justFinishedLine = -1;
+    }
     setState(() {
       _active = active;
       _activeLines = activeLines;
@@ -1369,10 +1383,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 );
               }
 
-              final useRowPlus = mornye && (!isActive || line.isBackground) && !highContrast;
+              final lingerLit = mornye && index == _justFinishedLine && !line.isBackground;
+              final useRowPlus = mornye && ((!isActive && !lingerLit) || line.isBackground) && !highContrast;
               final rowPlusAlpha = line.isBackground
                   ? (isActive ? 0.36 : (index == _active + 1 ? 0.28 : 0.0))
-                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : (index < _active ? 0.28 : 0.36)));
+                  : (isActive || lingerLit || highContrast ? 1.0 : (_userScrolling ? 0.54 : (index < _active ? 0.28 : 0.36)));
               final timed =
                   isActive &&
                   (line.hasWordTiming || line.romanizationWords.isNotEmpty);
@@ -1441,7 +1456,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                     : (_displayLayout.rowForLine[leadIndex] -
                               _displayLayout.rowForLine[activeLead])
                           .abs();
-                final sigma = line.isBackground || !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
+                final sigma = line.isBackground || !blurLyrics || _userScrolling || isActive || lingerLit || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
                           (active < 0
