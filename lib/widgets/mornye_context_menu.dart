@@ -540,9 +540,6 @@ class _MenuSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final cleanTheme = dark
-        ? theme.copyWith(colorScheme: theme.colorScheme.copyWith(primary: Colors.white, secondary: Colors.white))
-        : theme;
     Widget glass(double radius, Widget child) => MornyeGlassPanel.overlay(
       radius: radius,
       smoothCorners: true,
@@ -623,12 +620,20 @@ class MornyeContextMenu extends StatelessWidget {
     } else {
       richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? const Color(0xFF141414);
     }
-    final theme = MornyeTheme.fromContext(
+    var theme = MornyeTheme.fromContext(
       context,
       brightness: alb != null ? (alb.light ? Brightness.light : Brightness.dark) : Brightness.dark,
       chromeSurface: richPopupTint ?? alb?.color,
     );
     final dark = theme.brightness == Brightness.dark;
+    if (dark) {
+      theme = theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          primary: Colors.white,
+          secondary: Colors.white,
+        ),
+      );
+    }
     final visibleGroups = groups.where((group) => group.isNotEmpty).toList();
     final shortcuts = quickActions.isEmpty
         ? null
@@ -638,7 +643,7 @@ class MornyeContextMenu extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final action in quickActions)
-                  Expanded(child: _action(cleanTheme, action, compact: true)),
+                  Expanded(child: _action(theme, action, compact: true)),
               ],
             ),
           );
@@ -667,13 +672,13 @@ class MornyeContextMenu extends StatelessWidget {
                   ),
                 ),
               ),
-            for (final action in visibleGroups[i]) _action(cleanTheme, action),
+            for (final action in visibleGroups[i]) _action(theme, action),
           ],
         ],
       ),
     );
     return Theme(
-      data: cleanTheme,
+      data: theme,
       child: _MenuSurface(
         child: LayoutBuilder(
           builder: (context, constraints) {
