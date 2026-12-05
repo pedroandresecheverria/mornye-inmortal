@@ -1862,9 +1862,9 @@ class _AccordDynamicBlendBackgroundState
   // +1.2 deg / 34ms = +35.29 deg/s
   // +0.67 deg / 34ms = +19.71 deg/s
   // -0.6 deg / 34ms = -17.65 deg/s
-  static const _tsSpeedRad = (0.45 / 0.034) * _radPerDeg;
-  static const _beSpeedRad = (0.25 / 0.034) * _radPerDeg;
-  static const _frameSpeedRad = (-0.22 / 0.034) * _radPerDeg;
+  static const _tsSpeedRad = (1.35 / 0.034) * _radPerDeg;
+  static const _beSpeedRad = (0.78 / 0.034) * _radPerDeg;
+  static const _frameSpeedRad = (-0.68 / 0.034) * _radPerDeg;
 
   // Exact Android ColorMatrix.setSaturation(2.5f) used by Accord BlendView.kt
   static const _accordSaturationFilter = ColorFilter.matrix(<double>[
@@ -2441,7 +2441,7 @@ class _AccordBlendPainter extends CustomPainter {
     }
 
     // Cupertino BlendView exact frontShadeColor (#66000000 dark / #59000000 light) + subtle SoftLight depth
-    final overlayAlpha = darkMode ? (shallowBlur ? 0.37 : 0.42) : (shallowBlur ? 0.28 : 0.35);
+    final overlayAlpha = darkMode ? (shallowBlur ? 0.37 : 0.33) : (shallowBlur ? 0.28 : 0.28);
     canvas.drawRect(
       bounds,
       Paint()..color = Color.fromRGBO(0, 0, 0, overlayAlpha),

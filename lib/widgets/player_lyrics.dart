@@ -153,6 +153,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   int _active = -1;
   int _justFinishedLine = -1;
   int _finishToken = 0;
+  Set<int> _readyBgIndices = <int>{};
+  int _bgDelayToken = 0;
   Set<int> _activeLines = {};
 
   /// The line the view scrolls to; see [_focusFor].
@@ -313,7 +315,28 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final target = List.generate(_lines.length, (index) {
       final line = _lines[index];
       if (line.text.isEmpty) return _activeLines.contains(index) ? 1.0 : 0.0;
-      if (line.isBackground) return (index == _active || index == _active + 1) ? 1.0 : 0.0;
+      if (line.isBackground) {
+        final activelySinging = index == _active || _activeLines.contains(index);
+        if (activelySinging) {
+          _readyBgIndices.add(index);
+          return 1.0;
+        }
+        final attachedToActiveLead = index > 0 &&
+            !_lines[index - 1].isBackground &&
+            (_active == index - 1 || _activeLines.contains(index - 1));
+        if (attachedToActiveLead) {
+          if (immediate || _readyBgIndices.contains(index)) return 1.0;
+          final tok = ++_bgDelayToken;
+          Future<void>.delayed(const Duration(milliseconds: 140), () {
+            if (!mounted || _bgDelayToken != tok) return;
+            _readyBgIndices.add(index);
+            _updateRowVisibility(sameFocus: true);
+          });
+          return 0.0;
+        }
+        _readyBgIndices.remove(index);
+        return 0.0;
+      }
       return 1.0;
     });
     if (immediate || MediaQuery.disableAnimationsOf(context)) {
@@ -667,14 +690,20 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final start = _lines[focus].time;
     for (var i = focus - 1; i >= 0; i--) {
       final line = _lines[i];
-      if (line.isBackground || line.time >= start) continue;
+      if (line.isBackground) {
+        if (activeLines.contains(i) || (line.end != null && line.time <= position && line.end! > position)) {
+          return _displayLayout.focusForLine[i];
+        }
+        continue;
+      }
+      if (line.time >= start) continue;
       if (line.text.isEmpty) return focus;
       final held = _displayLayout.focusForLine[i];
       var singing = activeLines.contains(i) && line.end != null && line.end! > position;
       if (!singing) {
         for (var j = i + 1; j < _lines.length && _lines[j].isBackground; j++) {
           final bgEnd = _lines[j].end;
-          if ((activeLines.contains(j) || _lines[j].time <= position) && bgEnd != null && bgEnd > position) {
+          if (activeLines.contains(j) || (bgEnd != null && _lines[j].time <= position && bgEnd > position)) {
             singing = true;
             break;
           }
@@ -1487,24 +1516,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 previousProgress: _previousScrollMotionProgress,
                 child: content,
               );
-              if (mornye && line.isBackground) {
-                final bgShow = isActive ||
-                    _activeLines.contains(index) ||
-                    (index > 0 && !_lines[index - 1].isBackground && (_active == index - 1 || _activeLines.contains(index - 1)));
-                return _DelayedBgDrawer(
-                  show: bgShow,
-                  child: Padding(
-                    padding: _linePadding(index),
-                    child: Align(
-                      alignment: (textAlign == TextAlign.end
-                              ? AlignmentDirectional.centerEnd
-                              : AlignmentDirectional.centerStart)
-                          .resolve(lineDirection),
-                      child: content,
-                    ),
-                  ),
-                );
-              }
               return _revealRow(
                 index,
                 textAlign,
@@ -1880,69 +1891,4 @@ class LyricsCredits extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 16),
     child: Text(_text(context), style: _style(context)),
   );
-}
-
-
-class _DelayedBgDrawer extends StatefulWidget {
-  const _DelayedBgDrawer({required this.show, required this.child});
-  final bool show;
-  final Widget child;
-
-  @override
-  State<_DelayedBgDrawer> createState() => _DelayedBgDrawerState();
-}
-
-class _DelayedBgDrawerState extends State<_DelayedBgDrawer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-    reverseDuration: const Duration(milliseconds: 240),
-    value: widget.show ? 1.0 : 0.0,
-  );
-  int _token = 0;
-
-  @override
-  void didUpdateWidget(covariant _DelayedBgDrawer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.show && !oldWidget.show) {
-      final t = ++_token;
-      Future<void>.delayed(const Duration(milliseconds: 145), () {
-        if (mounted && _token == t && widget.show) {
-          _ctrl.forward();
-        }
-      });
-    } else if (!widget.show && oldWidget.show) {
-      ++_token;
-      _ctrl.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ctrl,
-      builder: (context, child) {
-        if (_ctrl.value <= 0.002) return const SizedBox.shrink();
-        final curved = const Cubic(0.22, 1.0, 0.36, 1.0).transform(_ctrl.value);
-        return ClipRect(
-          child: Align(
-            alignment: AlignmentDirectional.topStart,
-            heightFactor: curved,
-            child: Transform.translate(
-              offset: Offset(0, (1.0 - curved) * -6.0),
-              child: child,
-            ),
-          ),
-        );
-      },
-      child: widget.child,
-    );
-  }
 }
