@@ -518,7 +518,7 @@ class MornyeBottomCircleToggle extends ConsumerWidget {
       message: tooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? onPressed : null,
+        onTap: onPressed,
         child: SizedBox.square(
           dimension: 44,
           child: Stack(
