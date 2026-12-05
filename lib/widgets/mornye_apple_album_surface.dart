@@ -331,7 +331,12 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
   ModalRoute<dynamic>? _route;
 
   void _syncShellChrome(_AlbumPal p) {
-    mornyeActiveAlbumTint.value = (color: p.bot, light: p.light);
+    final botH = HSLColor.fromColor(p.bot);
+    final vibH = HSLColor.fromColor(p.vibrant);
+    final pickedTint = (!p.light && botH.saturation < 0.12 && vibH.saturation >= 0.18)
+        ? vibH.withLightness(0.14).toColor()
+        : (botH.saturation < 0.12 && !p.light ? const Color(0xFF141414) : p.bot);
+    mornyeActiveAlbumTint.value = (color: pickedTint, light: p.light);
     final r = _route ?? ModalRoute.of(context);
     if (r != null) {
       _route = r;

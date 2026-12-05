@@ -540,6 +540,9 @@ class _MenuSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final cleanTheme = dark
+        ? theme.copyWith(colorScheme: theme.colorScheme.copyWith(primary: Colors.white, secondary: Colors.white))
+        : theme;
     Widget glass(double radius, Widget child) => MornyeGlassPanel.overlay(
       radius: radius,
       smoothCorners: true,
@@ -605,7 +608,7 @@ class MornyeContextMenu extends StatelessWidget {
       richPopupTint = alb.light
           ? alb.color
           : Color.alphaBlend(
-              (ah.saturation < 0.05
+              (ah.saturation < 0.12
                       ? const Color(0xFF161616)
                       : ah.withSaturation((ah.saturation * 1.20).clamp(0.52, 0.88)).withLightness(0.13).toColor())
                   .withValues(alpha: 0.86),
@@ -613,12 +616,12 @@ class MornyeContextMenu extends StatelessWidget {
             );
     } else if (liveNP != null) {
       final h = HSLColor.fromColor(liveNP);
-      final satC = h.saturation < 0.05
+      final satC = h.saturation < 0.12
           ? const Color(0xFF161616)
           : h.withSaturation((h.saturation * 1.20).clamp(0.55, 0.90)).withLightness(0.13).toColor();
       richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.86), const Color(0xFF050505));
     } else {
-      richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
+      richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface ?? const Color(0xFF141414);
     }
     final theme = MornyeTheme.fromContext(
       context,
@@ -635,7 +638,7 @@ class MornyeContextMenu extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final action in quickActions)
-                  Expanded(child: _action(theme, action, compact: true)),
+                  Expanded(child: _action(cleanTheme, action, compact: true)),
               ],
             ),
           );
@@ -664,13 +667,13 @@ class MornyeContextMenu extends StatelessWidget {
                   ),
                 ),
               ),
-            for (final action in visibleGroups[i]) _action(theme, action),
+            for (final action in visibleGroups[i]) _action(cleanTheme, action),
           ],
         ],
       ),
     );
     return Theme(
-      data: theme,
+      data: cleanTheme,
       child: _MenuSurface(
         child: LayoutBuilder(
           builder: (context, constraints) {

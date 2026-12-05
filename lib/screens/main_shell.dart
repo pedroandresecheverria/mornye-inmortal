@@ -1444,6 +1444,7 @@ class _MainShellState extends ConsumerState<MainShell>
               ),
               child: SafeArea(
                 top: false,
+                maintainBottomViewPadding: true,
                 minimum: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 // iPadOS-style chrome: one compact, centered pill rather
                 // than a bar spread across a landscape tablet.
@@ -1461,7 +1462,7 @@ class _MainShellState extends ConsumerState<MainShell>
                               collapsed:
                                   canMinimizeChrome &&
                                   collapsed &&
-                                  MediaQuery.viewInsetsOf(context).bottom == 0,
+                                  !_keyboardVisible,
                               destinations: destinations,
                               selectedIndex: selectedDestination,
                               onSelected: _onNavTap,

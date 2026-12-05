@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:mornye/theme/app_tokens.dart';
 import 'package:mornye/theme/mornye_theme.dart';
@@ -8,13 +7,9 @@ import 'package:mornye/widgets/app_icon_button.dart';
 import 'package:mornye/utils/adaptive_layout.dart';
 import 'package:mornye/utils/app_bar_layout.dart';
 
-/// The collapsing header used by every top-level tab and every settings-style
-/// sub-page.
-///
-/// Expanded titles use [AppTokens.headerExpandedTitleSize].
+final Expando<ValueNotifier<double>> _collapseBus = Expando<ValueNotifier<double>>();
+
 class AppSliverHeader extends StatelessWidget {
-  /// Root of a navigation tab: no back button, and the title stays aligned with
-  /// the content margin at every collapse ratio.
   const AppSliverHeader.tabRoot({
     super.key,
     required this.title,
@@ -25,8 +20,6 @@ class AppSliverHeader extends StatelessWidget {
   }) : leading = null,
        _showLeading = false;
 
-  /// A pushed page: shows [leading] (a back button by default) and slides the
-  /// title clear of it as the header collapses.
   const AppSliverHeader.page({
     super.key,
     required this.title,
@@ -39,221 +32,189 @@ class AppSliverHeader extends StatelessWidget {
 
   final String title;
   final List<Widget>? actions;
-
-  /// One button on the title's line at its trailing end, such as Home's
-  /// account avatar, as beside iOS large titles. It follows the title as the
-  /// header collapses and ends centered in the bar; [actions] stay in the top
-  /// row. It must fit a [_titleTrailingExtent] square.
   final Widget? titleTrailing;
-
-  /// Overrides the default back button. Only used by the page variant.
   final Widget? leading;
-
-  /// Lines the expanded title up with content centered by [wideListInset] on
-  /// tablets. Full-bleed pages (carousels, grids) keep it at the screen edge.
   final bool alignToContent;
-
-  /// The content's own side inset, when it is not [wideListInset].
   final double? contentInset;
-
   final bool _showLeading;
 
-  /// Left inset of the collapsed title when a leading button is present: enough
-  /// to clear a 48dp icon button plus the 8dp toolbar margin.
   static const double _leadingClearance = 56;
-
-  /// Content margin the expanded title aligns to.
   static const double _contentMargin = 24;
-
-  /// Square slot for [titleTrailing]: a 44pt avatar in a 56pt touch target.
   static const double _titleTrailingExtent = 56;
 
-  /// Height of the title's line, which [titleTrailing] centers on. The title
-  /// inherits the style [FlexibleSpaceBar] gives it under Material 3.
-  static double _titleLineHeight(
-    BuildContext context,
-    String text,
-    TextStyle style,
-  ) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: Theme.of(context).textTheme.titleLarge!.merge(style),
-      ),
+  static double _titleLineHeight(BuildContext context, String text, TextStyle style) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: Theme.of(context).textTheme.titleLarge!.merge(style)),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
       maxLines: 1,
     )..layout();
-    final height = painter.height;
-    painter.dispose();
-    return height;
+    final h = p.height;
+    p.dispose();
+    return h;
   }
 
   static bool _isNestedNavigatorRoot(BuildContext context) {
     if (ModalRoute.of(context)?.canPop ?? true) return false;
-    final navigator = Navigator.maybeOf(context);
-    return navigator != null &&
-        !identical(navigator, Navigator.maybeOf(context, rootNavigator: true));
+    final nav = Navigator.maybeOf(context);
+    return nav != null && !identical(nav, Navigator.maybeOf(context, rootNavigator: true));
+  }
+
+  Widget _oneUiBubble(ValueNotifier<double> bus, bool isDark, Widget child, {EdgeInsets margin = const EdgeInsets.symmetric(horizontal: 3, vertical: 6)}) {
+    return ValueListenableBuilder<double>(
+      valueListenable: bus,
+      builder: (context, t, w) {
+        final b = ((t - 0.15) / 0.45).clamp(0.0, 1.0);
+        final fill = isDark ? const Color(0xE6252529) : const Color(0xEDFFFFFF);
+        final stroke = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000);
+        return Container(
+          margin: margin,
+          decoration: BoxDecoration(
+            color: fill.withValues(alpha: fill.a * b),
+            borderRadius: BorderRadius.circular(999),
+            border: b > 0.05 ? Border.all(color: stroke.withValues(alpha: stroke.a * b), width: 0.7) : null,
+            boxShadow: b > 0.08
+                ? [BoxShadow(color: Colors.black.withValues(alpha: (isDark ? 0.24 : 0.08) * b), blurRadius: 12, offset: const Offset(0, 3))]
+                : null,
+          ),
+          child: w,
+        );
+      },
+      child: child,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final mornye = context.isMornye;
     final tokens = context.tokens;
-    final colorScheme = Theme.of(context).colorScheme;
-    final topPadding = normalizedHeaderTopPadding(context);
-    // A page at the root of a nested navigator, such as the desktop settings
-    // detail pane, has nothing to go back to.
-    final showLeading =
-        _showLeading && (leading != null || !_isNestedNavigatorRoot(context));
-    // Short landscape windows give the large title less headroom so content
-    // starts higher. Portrait phones, even small ones, keep the full header.
-    final screenSize = MediaQuery.sizeOf(context);
-    final shortened =
-        screenSize.height < screenSize.width && screenSize.height < 720
-        ? tokens.headerExpandedHeight - 24
-        : tokens.headerExpandedHeight;
-    // A back button needs the full phone header: the shorter desktop and
-    // landscape headers left the large title touching it.
-    final expandedHeight = showLeading
-        ? math.max(shortened, AppTokens.standard.headerExpandedHeight)
-        : shortened;
-    final maxHeight = expandedHeight + topPadding;
-    final edgeInset = detailHeaderEdgeInset(context);
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final topPad = normalizedHeaderTopPadding(context);
+    final showLeading = _showLeading && (leading != null || !_isNestedNavigatorRoot(context));
+    final sz = MediaQuery.sizeOf(context);
+    final shortH = sz.height < sz.width && sz.height < 720 ? tokens.headerExpandedHeight - 24 : tokens.headerExpandedHeight;
+    final expH = showLeading ? math.max(shortH, AppTokens.standard.headerExpandedHeight) : shortH;
+    final maxH = expH + topPad;
+    final edge = detailHeaderEdgeInset(context);
+    final bus = _collapseBus[this] ??= ValueNotifier<double>(0.0);
+
+    Widget? leadW;
+    if (showLeading) {
+      final raw = leading ??
+          (mornye
+              ? AppIconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const AppIcon(Icons.chevron_left),
+                  onPressed: () => Navigator.pop(context),
+                )
+              : AppIconButton.filledTonal(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const AppIcon(Icons.arrow_back),
+                  onPressed: () => Navigator.pop(context),
+                ));
+      leadW = Padding(
+        padding: EdgeInsetsDirectional.only(start: edge),
+        child: mornye ? _oneUiBubble(bus, isDark, raw, margin: const EdgeInsets.symmetric(vertical: 6)) : raw,
+      );
+    }
+
+    final acts = (mornye && actions != null)
+        ? <Widget>[for (final a in actions!) _oneUiBubble(bus, isDark, a)]
+        : actions;
 
     return SliverAppBar(
-      expandedHeight: maxHeight,
+      expandedHeight: maxH,
       collapsedHeight: kToolbarHeight,
       floating: false,
       pinned: true,
-      backgroundColor: colorScheme.surface,
+      backgroundColor: mornye ? Colors.transparent : cs.surface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
-      leadingWidth: showLeading ? kToolbarHeight + edgeInset : null,
-      leading: showLeading
-          ? Padding(
-              padding: EdgeInsetsDirectional.only(start: edgeInset),
-              child:
-                  leading ??
-                  (context.isMornye
-                      ? AppIconButton(
-                          tooltip: MaterialLocalizations.of(
-                            context,
-                          ).backButtonTooltip,
-                          icon: const AppIcon(Icons.chevron_left),
-                          onPressed: () => Navigator.pop(context),
-                        )
-                      // Expressive app bars hold navigation in a tonal circle.
-                      : AppIconButton.filledTonal(
-                          tooltip: MaterialLocalizations.of(
-                            context,
-                          ).backButtonTooltip,
-                          icon: const AppIcon(Icons.arrow_back),
-                          style: ButtonStyle(
-                            backgroundColor: WidgetStatePropertyAll(
-                              colorScheme.surfaceContainerHighest,
-                            ),
-                            foregroundColor: WidgetStatePropertyAll(
-                              colorScheme.onSurface,
-                            ),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                        )),
-            )
-          : null,
-      actionsPadding: EdgeInsetsDirectional.only(end: edgeInset),
-      actions: actions,
+      leadingWidth: showLeading ? kToolbarHeight + edge : null,
+      leading: leadW,
+      actionsPadding: EdgeInsetsDirectional.only(end: edge),
+      actions: acts,
       flexibleSpace: LayoutBuilder(
         builder: (context, constraints) {
-          // SliverAppBar adds the platform's actual top safe-area inset to its
-          // extents. Deriving the collapse ratio from our requested heights
-          // left notched iPhones looking almost fully expanded even after the
-          // toolbar had collapsed, so the large title occupied the back
-          // button's space. Read the resolved sliver geometry instead.
-          final settings = context
-              .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
-          final minExtent = settings?.minExtent ?? kToolbarHeight;
-          final maxExtent = settings?.maxExtent ?? maxHeight;
-          final currentExtent =
-              settings?.currentExtent ?? constraints.maxHeight;
-          final extentDelta = maxExtent - minExtent;
-          final expandRatio = extentDelta > 0
-              ? ((currentExtent - minExtent) / extentDelta).clamp(0.0, 1.0)
-              : 0.0;
-          final contentOffset = alignToContent
-              ? contentInset ?? wideListInset(context)
-              : 0.0;
-          final contentMargin = _contentMargin + contentOffset;
-          final trailingInset = edgeInset + contentOffset;
-          final leftPadding = showLeading
-              ? (_leadingClearance + edgeInset) -
-                    (((_leadingClearance + edgeInset) - contentMargin) *
-                        expandRatio)
-              : contentMargin;
-          final fontSize =
-              tokens.headerCollapsedTitleSize +
-              (tokens.headerExpandedTitleSize -
-                      tokens.headerCollapsedTitleSize) *
-                  expandRatio;
-          final titleStyle = TextStyle(
-            fontSize: fontSize,
+          final st = context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+          final minE = st?.minExtent ?? kToolbarHeight;
+          final maxE = st?.maxExtent ?? maxH;
+          final curE = st?.currentExtent ?? constraints.maxHeight;
+          final delta = maxE - minE;
+          final expandRatio = delta > 0 ? ((curE - minE) / delta).clamp(0.0, 1.0) : 0.0;
+          final collapseT = 1.0 - expandRatio;
+          if ((bus.value - collapseT).abs() > 0.01) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => bus.value = collapseT);
+          }
+
+          final offset = alignToContent ? contentInset ?? wideListInset(context) : 0.0;
+          final margin = _contentMargin + offset;
+          final trailIn = edge + offset;
+          final leftPad = showLeading ? (_leadingClearance + edge) - (((_leadingClearance + edge) - margin) * expandRatio) : margin;
+          final fSize = tokens.headerCollapsedTitleSize + (tokens.headerExpandedTitleSize - tokens.headerCollapsedTitleSize) * expandRatio;
+          final titleOpacity = mornye ? ((expandRatio - 0.18) / 0.52).clamp(0.0, 1.0) : 1.0;
+          final tStyle = TextStyle(
+            fontSize: fSize,
             fontWeight: FontWeight.bold,
-            letterSpacing: context.isMornye ? -0.7 * expandRatio : null,
-            color: colorScheme.onSurface,
+            letterSpacing: mornye ? -0.7 * expandRatio : null,
+            color: cs.onSurface.withValues(alpha: titleOpacity),
           );
 
-          final flexibleBar = FlexibleSpaceBar(
+          final flex = FlexibleSpaceBar(
             centerTitle: false,
             expandedTitleScale: 1.0,
             titlePadding: EdgeInsetsDirectional.only(
-              start: leftPadding,
-              // A long greeting ellipsizes before it reaches the avatar.
-              end: titleTrailing == null
-                  ? tokens.gapLg
-                  : trailingInset + _titleTrailingExtent + tokens.gapSm,
+              start: leftPad,
+              end: titleTrailing == null ? tokens.gapLg : trailIn + _titleTrailingExtent + tokens.gapSm,
               bottom: tokens.gapLg,
             ),
             title: Semantics(
               header: true,
-              child: Text(
-                title,
-                // The title grows as the header expands; without a cap a long
-                // localized title overflowed instead of ellipsizing.
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tStyle),
             ),
           );
+
           final bar = titleTrailing == null
-              ? flexibleBar
+              ? flex
               : Stack(
                   fit: StackFit.expand,
                   children: [
-                    flexibleBar,
+                    flex,
                     PositionedDirectional(
-                      end: trailingInset,
-                      bottom:
-                          tokens.gapLg +
-                          (_titleLineHeight(context, title, titleStyle) -
-                                  _titleTrailingExtent) /
-                              2,
+                      end: trailIn,
+                      bottom: tokens.gapLg + (_titleLineHeight(context, title, tStyle) - _titleTrailingExtent) / 2,
                       child: SizedBox.square(
                         dimension: _titleTrailingExtent,
-                        child: Center(child: titleTrailing),
+                        child: Center(child: Opacity(opacity: titleOpacity, child: titleTrailing)),
                       ),
                     ),
                   ],
                 );
-          if (context.isMornye) return bar;
-          // Collapsed expressive bars sit on a container tone, like a
-          // scrolled-under app bar, and fade back to the surface on expand.
+
+          if (mornye) {
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.65, 1.0],
+                  colors: [
+                    cs.surface.withValues(alpha: 0.72 * expandRatio + 0.18),
+                    cs.surface.withValues(alpha: 0.75 * expandRatio),
+                    cs.surface.withValues(alpha: 0.95 * expandRatio),
+                  ],
+                ),
+              ),
+              child: bar,
+            );
+          }
+
           return ColoredBox(
-            color: Color.lerp(
-              colorScheme.surfaceContainer,
-              colorScheme.surface,
-              expandRatio,
-            )!,
+            color: Color.lerp(cs.surfaceContainer, cs.surface, expandRatio)!,
             child: bar,
           );
         },
