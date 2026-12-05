@@ -328,7 +328,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
   // The header stays fixed when controls collapse. Anchor lyrics to it, not
   // to a fraction of the growing viewport, including during the transition.
-  double get _focusInset => 38.0;
+  double get _focusInset => 8.0;
 
   @override
   void initState() {
@@ -1328,7 +1328,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.8);
 
               if (line.text.isEmpty) {
-                return _revealRow(
+                if (mornye && line.isBackground) {
+                final bgShow = isActive || index == _active + 1;
+                content = _DelayedBgVocal(show: bgShow, child: content);
+              }
+              return _revealRow(
                   index,
                   textAlign,
                   lineDirection,
@@ -1364,7 +1368,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
               final useRowPlus = mornye && (!isActive || line.isBackground) && !highContrast;
               final rowPlusAlpha = line.isBackground
-                  ? (isActive ? 0.50 : (index == _active + 1 ? 0.28 : 0.0))
+                  ? (isActive ? 0.36 : (index == _active + 1 ? 0.28 : 0.0))
                   : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : 0.36));
               final timed =
                   isActive &&
@@ -1428,15 +1432,6 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 ),
               );
               if (mornye) {
-                content = AnimatedScale(
-                  scale: isActive ? 1.0 : 0.98,
-                  alignment: textAlign == TextAlign.right
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  duration: const Duration(milliseconds: 350),
-                  curve: const Cubic(0.4, 0.2, 0.0, 1.0),
-                  child: content,
-                );
                 final activeLead = active < 0 ? -1 : _focus;
                 final distance = activeLead < 0
                     ? row + 1
@@ -1857,4 +1852,57 @@ class LyricsCredits extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 16),
     child: Text(_text(context), style: _style(context)),
   );
+}
+
+
+class _DelayedBgVocal extends StatefulWidget {
+  const _DelayedBgVocal({required this.show, required this.child});
+  final bool show;
+  final Widget child;
+
+  @override
+  State<_DelayedBgVocal> createState() => _DelayedBgVocalState();
+}
+
+class _DelayedBgVocalState extends State<_DelayedBgVocal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    value: widget.show ? 1.0 : 0.0,
+  );
+
+  @override
+  void didUpdateWidget(covariant _DelayedBgVocal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.show && !oldWidget.show) {
+      Future<void>.delayed(const Duration(milliseconds: 120), () {
+        if (mounted && widget.show) _ctrl.forward(from: 0.0);
+      });
+    } else if (!widget.show && oldWidget.show) {
+      _ctrl.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (context, child) {
+        final v = Curves.easeOutCubic.transform(_ctrl.value);
+        if (v <= 0.005) return const SizedBox.shrink();
+        return Transform.translate(
+          offset: Offset(0, (1.0 - v) * 4.0),
+          child: child,
+        );
+      },
+      child: widget.child,
+    );
+  }
 }
