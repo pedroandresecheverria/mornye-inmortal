@@ -90,7 +90,7 @@ class _LyricsMaskEdgeClipper extends CustomClipper<Rect> {
 
   @override
   Rect getClip(Size size) =>
-      Rect.fromLTRB(0, 3, size.width, (size.height - 4).clamp(0, size.height));
+      Rect.fromLTRB(0, 0, size.width, (size.height - 1).clamp(0, size.height));
 
   @override
   bool shouldReclip(_LyricsMaskEdgeClipper oldClipper) => false;
@@ -311,7 +311,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final target = List.generate(_lines.length, (index) {
       final line = _lines[index];
       if (line.text.isEmpty) return _activeLines.contains(index) ? 1.0 : 0.0;
-      if (line.isBackground) return index <= _active ? 1.0 : 0.0;
+      if (line.isBackground) return (index == _active || index == _active + 1) ? 1.0 : 0.0;
       return 1.0;
     });
     if (immediate || MediaQuery.disableAnimationsOf(context)) {
@@ -448,7 +448,40 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     _lineLayoutKey = null;
     _lines = lyricsWithDisplayEnds(
       lyricsTimelineWithGaps(lyricsShiftedBy(widget.lyrics.lines, _offset)),
-    );
+    ).map<LyricLine>((l) {
+      if (!l.isBackground) return l;
+      final stripped = l.text.trim().replaceFirst(RegExp(r'^\(\s*'), '').replaceFirst(RegExp(r'\s*\)$'), '');
+      final words = l.words;
+      final cleanedWords = words == null || words.isEmpty
+          ? words
+          : <LyricWord>[
+              for (var i = 0; i < words.length; i++)
+                LyricWord(
+                  time: words[i].time,
+                  end: words[i].end,
+                  text: i == 0 && i == words.length - 1
+                      ? words[i].text.replaceFirst(RegExp(r'^\(\s*'), '').replaceFirst(RegExp(r'\s*\)$'), '')
+                      : i == 0
+                          ? words[i].text.replaceFirst(RegExp(r'^\(\s*'), '')
+                          : i == words.length - 1
+                              ? words[i].text.replaceFirst(RegExp(r'\s*\)$'), '')
+                              : words[i].text,
+                ),
+            ];
+      return LyricLine(
+        time: l.time,
+        end: l.end,
+        text: stripped,
+        words: cleanedWords,
+        romanization: l.romanization,
+        romanizationWords: l.romanizationWords,
+        translation: l.translation,
+        translationWords: l.translationWords,
+        voice: l.voice,
+        isBackground: l.isBackground,
+        vocalGroup: l.vocalGroup,
+      );
+    }).toList(growable: false);
     _lineDirections = lyricLineDirections(_lines.map((line) => line.text));
     _timeline = LyricTimelineIndex(_lines);
     _rowReveal.stop();
@@ -563,7 +596,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (!_visible) return;
     _userScrollIdleTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted || !_visible) return;
-      _userScrolling = false;
+      setState(() => _userScrolling = false);
       unawaited(_maybeAutoScroll(_active));
     });
   }
@@ -1108,8 +1141,10 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 notification.direction != ScrollDirection.idle);
         if (dragging) {
           _stopScrollMotion();
+          final was = _userScrolling;
           _userScrolling = true;
           _userScrollIdleTimer?.cancel();
+          if (!was) setState(() {});
         } else if (notification is ScrollEndNotification && _userScrolling) {
           // Start the return-to-playback timeout only after the drag and its
           // momentum finish. A direction notification is not an idle event:
@@ -1243,6 +1278,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             widget.seekPreview.value != null,
             _visible,
             _rowReveal.isAnimating,
+            _userScrolling,
             ambientDirection,
           );
           if (_rowsDirty || rowInputs != _rowInputs) {
@@ -1315,10 +1351,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                                       key: ValueKey(line.time),
                                       start: line.time,
                                       end: line.end!,
-                                      color: useRowPlus ? null : (mornye && isActive ? Colors.white : color),
-                    foreground: useRowPlus
-                        ? (Paint()..blendMode = BlendMode.plus..color = Colors.white.withValues(alpha: rowPlusAlpha))
-                        : null,
+                                      color: color,
                                       position: preview,
                                     ),
                               )
@@ -1331,8 +1364,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
               final useRowPlus = mornye && (!isActive || line.isBackground) && !highContrast;
               final rowPlusAlpha = line.isBackground
-                  ? (isActive ? 0.48 : (index == _active + 1 ? 0.28 : 0.0))
-                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : (index < _active ? 0.28 : 0.38)));
+                  ? (isActive ? 0.50 : (index == _active + 1 ? 0.28 : 0.0))
+                  : (isActive || highContrast ? 1.0 : (_userScrolling ? 0.54 : (index < _active ? 0.28 : 0.36)));
               final timed =
                   isActive &&
                   (line.hasWordTiming || line.romanizationWords.isNotEmpty);
@@ -1352,12 +1385,19 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 );
               } else {
                 content = Text(
-                  line.text,
+                  line.isBackground
+                      ? line.text.trim().replaceFirst(RegExp(r'^\(\s*'), '').replaceFirst(RegExp(r'\s*\)$'), '')
+                      : line.text,
                   textAlign: textAlign,
                   style: _primaryLyricStyle(
                     context,
                     background: line.isBackground,
-                  ).copyWith(color: color),
+                  ).copyWith(
+                    color: useRowPlus ? null : (mornye && isActive ? Colors.white : color),
+                    foreground: useRowPlus
+                        ? (Paint()..blendMode = BlendMode.plus..color = Colors.white.withValues(alpha: rowPlusAlpha))
+                        : null,
+                  ),
                 );
                 content = _withLyricSupplements(
                   context,
@@ -1396,7 +1436,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                           .abs();
                 // Nearby lines need visible defocus at the larger lyric size;
                 // progressively soften lines further from the current one.
-                final sigma = !blurLyrics || isActive || leadIndex == activeLead
+                final sigma = line.isBackground || !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
                           (active < 0
@@ -1413,7 +1453,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                   child: content,
                   builder: (context, value, child) => LyricBlur(
                     sigma: value,
-                    settled: value == sigma,
+                    settled: value == sigma && value > 0.25,
+                    blendPlus: useRowPlus,
                     child: child!,
                   ),
                 );
@@ -1465,7 +1506,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                       duration: motion,
                       curve: Curves.easeOutCubic,
                       child: AnimatedOpacity(
-                        opacity: mornye ? (rowPlusAlpha <= 0.001 ? 0.0 : (useRowPlus ? 1.0 : rowPlusAlpha)) : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
+                        opacity: mornye
+                            ? (rowPlusAlpha <= 0.001 ? 0.0 : (useRowPlus ? 1.0 : rowPlusAlpha))
+                            : (isActive ? 1.0 : (isPast ? 0.55 : 0.85)),
                         duration: motion,
                         // A word-timed line brightens at once for the same
                         // reason; other lines brighten as they arrive.

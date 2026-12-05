@@ -77,7 +77,7 @@ class _LyricGapIndicatorState extends ConsumerState<LyricGapIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final reported = widget.position ?? ref.watch(playbackPositionProvider);
+    final Duration reported = widget.position ?? ref.watch(playbackPositionProvider);
     final reduce = MediaQuery.disableAnimationsOf(context);
     final playing = ref.watch(playbackPlayingProvider) &&
         !ref.watch(playbackLoadingProvider) &&

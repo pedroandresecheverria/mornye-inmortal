@@ -669,13 +669,8 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               repaint: widget.repaint,
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
-              highlightLift: widget.liftEnabled
-                  ? (textScaler.scale(widget.style.fontSize ?? 24) * 0.05)
-                        .clamp(0.0, 2.0)
-                  : 0,
-              glowSigma: widget.liftEnabled && widget.glowEnabled
-                  ? textScaler.scale(widget.style.fontSize ?? 24) * 0.2
-                  : 0,
+              highlightLift: widget.liftEnabled ? (widget.pendingColor == const Color(0x2EFFFFFF) ? 0.85 : 1.45) : 0.0,
+              glowSigma: widget.glowEnabled ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24 : 0.0,
             ),
           ),
         );
@@ -739,12 +734,10 @@ class _TimedLyricSweepPainter extends CustomPainter {
                   end: ends[index],
                 )
           : 0.0;
+      final wordMs = timed ? (ends[index] - starts[index]).inMilliseconds : 0;
+      final holdBoost = ((wordMs - 280) / 620.0).clamp(0.25, 1.35);
       final glow = glowSigma > 0 && timed && value > 0
-          ? syncedLyricSegmentGlow(
-              position: position,
-              start: starts[index],
-              end: ends[index],
-            )
+          ? (syncedLyricSegmentGlow(position: position, start: starts[index], end: ends[index]) * holdBoost)
           : 0.0;
       final glowPath = glow > 0.01 ? Path() : null;
       var consumed = 0.0;
@@ -796,9 +789,13 @@ class _TimedLyricSweepPainter extends CustomPainter {
 
     // Move both colors together, so a raised highlight never leaves a dim
     // duplicate behind. Most words share the resting or completed position.
+    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x4DFFFFFF) || pendingPainter.text?.style?.color == const Color(0x2EFFFFFF);
     if (highlightLift > 0) {
       if (isMornyeSweep) {
-        canvas.saveLayer((Offset.zero & size).inflate(4), Paint()..blendMode = BlendMode.plus);
+        canvas.saveLayer(
+          (Offset.zero & size).inflate(4),
+          Paint()..blendMode = BlendMode.plus,
+        );
         for (final entry in pendingPaths.entries) {
           _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
         }
@@ -809,22 +806,30 @@ class _TimedLyricSweepPainter extends CustomPainter {
         }
       }
     } else {
-      pendingPainter.paint(canvas, Offset.zero);
+      if (pendingPainter.text?.style?.color == const Color(0x4DFFFFFF)) {
+        canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
+        pendingPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+      } else {
+        pendingPainter.paint(canvas, Offset.zero);
+      }
     }
 
     // A blurred copy of the sung letters behind them. Usually at most one
     // held word glows, so the extra layer stays cheap.
     for (final (clip, lift, glow) in glows) {
-      final bounds = clip.getBounds().inflate(glowSigma * 3);
+      final dynSigma = glowSigma * (0.85 + 0.75 * glow.clamp(0.0, 1.35));
+      final bounds = clip.getBounds().inflate(dynSigma * 3.2);
       canvas.save();
       canvas.translate(0, -lift);
       canvas.saveLayer(
         bounds,
         Paint()
-          ..color = Color.fromRGBO(0, 0, 0, 0.55 * glow)
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, (0.76 * glow).clamp(0.0, 0.92))
           ..imageFilter = ImageFilter.blur(
-            sigmaX: glowSigma,
-            sigmaY: glowSigma,
+            sigmaX: dynSigma,
+            sigmaY: dynSigma,
           ),
       );
       canvas.clipPath(clip, doAntiAlias: true);
@@ -858,10 +863,21 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final shaderRect = rtl
           ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
           : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
+      if (isMornyeSweep && value > 0.01 && value < 0.99) {
+        final hc = Offset(boundary.clamp(box.left, box.right), box.center.dy);
+        final ar = (box.height * 0.62).clamp(10.0, 24.0);
+        final ap = Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = RadialGradient(
+            colors: const [Color(0x52FFFFFF), Color(0x1EFFFFFF), Color(0x00FFFFFF)],
+            stops: const [0.0, 0.48, 1.0],
+          ).createShader(Rect.fromCircle(center: hc, radius: ar));
+        canvas.drawCircle(hc, ar, ap);
+      }
       canvas.save();
       canvas.translate(0, -lift);
       canvas.clipRect(revealRect);
-      canvas.saveLayer(revealRect, Paint()..blendMode = (pendingPainter.text?.style?.color == const Color(0x2EFFFFFF)) ? BlendMode.plus : BlendMode.srcOver);
+      canvas.saveLayer(revealRect, Paint());
       highlightedPainter.paint(canvas, Offset.zero);
       final mask = Paint()
         ..blendMode = BlendMode.dstIn
