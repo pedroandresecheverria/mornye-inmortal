@@ -7,8 +7,6 @@ import 'package:mornye/widgets/app_icon_button.dart';
 import 'package:mornye/utils/adaptive_layout.dart';
 import 'package:mornye/utils/app_bar_layout.dart';
 
-final Expando<ValueNotifier<double>> _collapseBus = Expando<ValueNotifier<double>>();
-
 class AppSliverHeader extends StatelessWidget {
   const AppSliverHeader.tabRoot({
     super.key,
@@ -38,9 +36,30 @@ class AppSliverHeader extends StatelessWidget {
   final double? contentInset;
   final bool _showLeading;
 
+  @override
+  Widget build(BuildContext context) => _AppSliverHeaderHost(header: this);
+}
+
+class _AppSliverHeaderHost extends StatefulWidget {
+  const _AppSliverHeaderHost({required this.header});
+  final AppSliverHeader header;
+
+  @override
+  State<_AppSliverHeaderHost> createState() => _AppSliverHeaderHostState();
+}
+
+class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
+  final ValueNotifier<double> _collapse = ValueNotifier<double>(0.0);
+
   static const double _leadingClearance = 56;
   static const double _contentMargin = 24;
   static const double _titleTrailingExtent = 56;
+
+  @override
+  void dispose() {
+    _collapse.dispose();
+    super.dispose();
+  }
 
   static double _titleLineHeight(BuildContext context, String text, TextStyle style) {
     final p = TextPainter(
@@ -61,24 +80,55 @@ class AppSliverHeader extends StatelessWidget {
     return nav != null && !identical(nav, Navigator.maybeOf(context, rootNavigator: true));
   }
 
-  Widget _oneUiBubble(ValueNotifier<double> bus, bool isDark, Widget child, {EdgeInsets margin = const EdgeInsets.symmetric(horizontal: 3, vertical: 6)}) {
+  Widget _albumMatchedBubble(ColorScheme cs, bool isDark, Widget child, {EdgeInsets margin = const EdgeInsets.symmetric(horizontal: 4)}) {
     return ValueListenableBuilder<double>(
-      valueListenable: bus,
+      valueListenable: _collapse,
       builder: (context, t, w) {
-        final b = ((t - 0.15) / 0.45).clamp(0.0, 1.0);
-        final fill = isDark ? const Color(0xE6252529) : const Color(0xEDFFFFFF);
-        final stroke = isDark ? const Color(0x22FFFFFF) : const Color(0x14000000);
-        return Container(
-          margin: margin,
-          decoration: BoxDecoration(
-            color: fill.withValues(alpha: fill.a * b),
-            borderRadius: BorderRadius.circular(999),
-            border: b > 0.05 ? Border.all(color: stroke.withValues(alpha: stroke.a * b), width: 0.7) : null,
-            boxShadow: b > 0.08
-                ? [BoxShadow(color: Colors.black.withValues(alpha: (isDark ? 0.24 : 0.08) * b), blurRadius: 12, offset: const Offset(0, 3))]
-                : null,
+        final b = ((t - 0.14) / 0.46).clamp(0.0, 1.0);
+        final baseFill = isDark
+            ? Color.alphaBlend(cs.surfaceContainerHigh.withValues(alpha: 0.86), const Color(0xFF1C1C20))
+            : Color.alphaBlend(cs.surfaceContainerHigh.withValues(alpha: 0.88), Colors.white);
+        final stroke = isDark ? const Color(0x22FFFFFF) : const Color(0x16000000);
+        final fg = Color.lerp(cs.primary, cs.onSurface, b)!;
+        final baseTheme = Theme.of(context);
+        return Center(
+          child: Container(
+            margin: margin,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
+            decoration: BoxDecoration(
+              color: baseFill.withValues(alpha: (isDark ? 0.88 : 0.94) * b),
+              borderRadius: BorderRadius.circular(999),
+              border: b > 0.05 ? Border.all(color: stroke.withValues(alpha: stroke.a * b), width: 0.7) : null,
+              boxShadow: b > 0.08
+                  ? [BoxShadow(color: Colors.black.withValues(alpha: (isDark ? 0.28 : 0.09) * b), blurRadius: 12, offset: const Offset(0, 3))]
+                  : null,
+            ),
+            child: Theme(
+              data: baseTheme.copyWith(
+                iconTheme: baseTheme.iconTheme.copyWith(color: fg, size: 24),
+                iconButtonTheme: IconButtonThemeData(
+                  style: IconButton.styleFrom(
+                    foregroundColor: fg,
+                    iconSize: 24,
+                    minimumSize: const Size.square(44),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                textButtonTheme: TextButtonThemeData(
+                  style: TextButton.styleFrom(
+                    foregroundColor: fg,
+                    iconColor: fg,
+                    iconSize: 22,
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ),
+              child: w!,
+            ),
           ),
-          child: w,
         );
       },
       child: child,
@@ -87,42 +137,46 @@ class AppSliverHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final h = widget.header;
     final mornye = context.isMornye;
     final tokens = context.tokens;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topPad = normalizedHeaderTopPadding(context);
-    final showLeading = _showLeading && (leading != null || !_isNestedNavigatorRoot(context));
+    final showLeading = h._showLeading && (h.leading != null || !_isNestedNavigatorRoot(context));
     final sz = MediaQuery.sizeOf(context);
     final shortH = sz.height < sz.width && sz.height < 720 ? tokens.headerExpandedHeight - 24 : tokens.headerExpandedHeight;
     final expH = showLeading ? math.max(shortH, AppTokens.standard.headerExpandedHeight) : shortH;
     final maxH = expH + topPad;
     final edge = detailHeaderEdgeInset(context);
-    final bus = _collapseBus[this] ??= ValueNotifier<double>(0.0);
 
     Widget? leadW;
     if (showLeading) {
-      final raw = leading ??
+      final raw = h.leading ??
           (mornye
               ? AppIconButton(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: const AppIcon(Icons.chevron_left),
+                  icon: const AppIcon(Icons.chevron_left, size: 26),
                   onPressed: () => Navigator.pop(context),
                 )
               : AppIconButton.filledTonal(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   icon: const AppIcon(Icons.arrow_back),
+                  style: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHighest),
+                    foregroundColor: WidgetStatePropertyAll(cs.onSurface),
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ));
       leadW = Padding(
         padding: EdgeInsetsDirectional.only(start: edge),
-        child: mornye ? _oneUiBubble(bus, isDark, raw, margin: const EdgeInsets.symmetric(vertical: 6)) : raw,
+        child: mornye ? _albumMatchedBubble(cs, isDark, raw, margin: EdgeInsets.zero) : raw,
       );
     }
 
-    final acts = (mornye && actions != null)
-        ? <Widget>[for (final a in actions!) _oneUiBubble(bus, isDark, a)]
-        : actions;
+    final acts = (mornye && h.actions != null)
+        ? <Widget>[for (final a in h.actions!) _albumMatchedBubble(cs, isDark, a)]
+        : h.actions;
 
     return SliverAppBar(
       expandedHeight: maxH,
@@ -147,16 +201,18 @@ class AppSliverHeader extends StatelessWidget {
           final delta = maxE - minE;
           final expandRatio = delta > 0 ? ((curE - minE) / delta).clamp(0.0, 1.0) : 0.0;
           final collapseT = 1.0 - expandRatio;
-          if ((bus.value - collapseT).abs() > 0.01) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => bus.value = collapseT);
+          if ((_collapse.value - collapseT).abs() > 0.01) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _collapse.value = collapseT;
+            });
           }
 
-          final offset = alignToContent ? contentInset ?? wideListInset(context) : 0.0;
+          final offset = h.alignToContent ? h.contentInset ?? wideListInset(context) : 0.0;
           final margin = _contentMargin + offset;
           final trailIn = edge + offset;
           final leftPad = showLeading ? (_leadingClearance + edge) - (((_leadingClearance + edge) - margin) * expandRatio) : margin;
           final fSize = tokens.headerCollapsedTitleSize + (tokens.headerExpandedTitleSize - tokens.headerCollapsedTitleSize) * expandRatio;
-          final titleOpacity = mornye ? ((expandRatio - 0.18) / 0.52).clamp(0.0, 1.0) : 1.0;
+          final titleOpacity = mornye ? ((expandRatio - 0.18) / 0.50).clamp(0.0, 1.0) : 1.0;
           final tStyle = TextStyle(
             fontSize: fSize,
             fontWeight: FontWeight.bold,
@@ -169,16 +225,16 @@ class AppSliverHeader extends StatelessWidget {
             expandedTitleScale: 1.0,
             titlePadding: EdgeInsetsDirectional.only(
               start: leftPad,
-              end: titleTrailing == null ? tokens.gapLg : trailIn + _titleTrailingExtent + tokens.gapSm,
+              end: h.titleTrailing == null ? tokens.gapLg : trailIn + _titleTrailingExtent + tokens.gapSm,
               bottom: tokens.gapLg,
             ),
             title: Semantics(
               header: true,
-              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tStyle),
+              child: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tStyle),
             ),
           );
 
-          final bar = titleTrailing == null
+          final bar = h.titleTrailing == null
               ? flex
               : Stack(
                   fit: StackFit.expand,
@@ -186,10 +242,10 @@ class AppSliverHeader extends StatelessWidget {
                     flex,
                     PositionedDirectional(
                       end: trailIn,
-                      bottom: tokens.gapLg + (_titleLineHeight(context, title, tStyle) - _titleTrailingExtent) / 2,
+                      bottom: tokens.gapLg + (_titleLineHeight(context, h.title, tStyle) - _titleTrailingExtent) / 2,
                       child: SizedBox.square(
                         dimension: _titleTrailingExtent,
-                        child: Center(child: Opacity(opacity: titleOpacity, child: titleTrailing)),
+                        child: Center(child: Opacity(opacity: titleOpacity, child: h.titleTrailing)),
                       ),
                     ),
                   ],
@@ -203,9 +259,9 @@ class AppSliverHeader extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   stops: const [0.0, 0.65, 1.0],
                   colors: [
-                    cs.surface.withValues(alpha: 0.72 * expandRatio + 0.18),
-                    cs.surface.withValues(alpha: 0.75 * expandRatio),
-                    cs.surface.withValues(alpha: 0.95 * expandRatio),
+                    cs.surface.withValues(alpha: 0.68 * expandRatio + 0.22),
+                    cs.surface.withValues(alpha: 0.60 * expandRatio),
+                    cs.surface.withValues(alpha: 0.96 * expandRatio),
                   ],
                 ),
               ),
