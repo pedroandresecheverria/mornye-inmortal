@@ -33,46 +33,54 @@ class HeaderCollapsibleAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final collapseT = AppHeaderCollapseScope.of(context);
-    final expandText = (1.0 - (collapseT / 0.55)).clamp(0.0, 1.0);
-    final curved = Curves.easeOutCubic.transform(expandText);
+    final collapsed = AppHeaderCollapseScope.of(context) > 0.16;
     final fg = IconTheme.of(context).color ?? Theme.of(context).colorScheme.primary;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onPressed,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10.0 + 4.0 * curved),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                icon,
-                if (curved > 0.01)
-                  ClipRect(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: curved,
-                      child: Opacity(
-                        opacity: curved,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(start: 6),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 14),
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: collapsed ? 0.0 : 1.0),
+      duration: const Duration(milliseconds: 520),
+      curve: const Cubic(0.22, 1.20, 0.36, 1.0),
+      builder: (context, val, _) {
+        final wf = val.clamp(0.0, 1.15);
+        final op = val.clamp(0.0, 1.0);
+        final padH = (10.0 + 4.0 * val).clamp(9.0, 16.0);
+        return Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onPressed,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: padH),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    icon,
+                    if (wf > 0.005)
+                      ClipRect(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          widthFactor: wf,
+                          child: Opacity(
+                            opacity: op,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 6),
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 14),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -154,14 +162,25 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
     return ValueListenableBuilder<double>(
       valueListenable: _collapse,
       builder: (context, t, w) {
-        final b = ((t - 0.14) / 0.46).clamp(0.0, 1.0);
-        final baseFill = isDark
+        final targetB = t > 0.16 ? 1.0 : 0.0;
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: targetB),
+          duration: const Duration(milliseconds: 480),
+          curve: const Cubic(0.20, 1.24, 0.34, 1.0),
+          child: w,
+          builder: (context, rawB, innerW) {
+            final b = rawB.clamp(0.0, 1.0);
+            final springDx = rawB > 1.0
+                ? (rawB - 1.0) * 34.0
+                : (rawB < 0.0 ? rawB * 26.0 : 0.0);
+            final springScale = 1.0 + (rawB - b) * 0.35;
+            final baseFill = isDark
             ? Color.alphaBlend(cs.surfaceContainerHigh.withValues(alpha: 0.86), const Color(0xFF1C1C20))
             : Color.alphaBlend(cs.surfaceContainerHigh.withValues(alpha: 0.88), Colors.white);
         final stroke = isDark ? const Color(0x22FFFFFF) : const Color(0x16000000);
         final fg = Color.lerp(cs.primary, cs.onSurface, b)!;
         final baseTheme = Theme.of(context);
-        return AppHeaderCollapseScope(
+        final pill = AppHeaderCollapseScope(
           notifier: _collapse,
           child: Center(
             child: Container(
@@ -188,10 +207,19 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
                     ),
                   ),
                 ),
-                child: w!,
+                child: innerW!,
               ),
             ),
           ),
+        );
+        return Transform.translate(
+          offset: Offset(springDx, 0),
+          child: Transform.scale(
+            scale: springScale,
+            child: pill,
+          ),
+        );
+          },
         );
       },
       child: child,

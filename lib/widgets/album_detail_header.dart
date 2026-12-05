@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -381,6 +382,16 @@ class AlbumDetailHeader extends StatelessWidget {
     }
 
     return SliverAppBar(
+      systemOverlayStyle: (headerScheme.brightness == Brightness.light
+              ? SystemUiOverlayStyle.dark
+              : SystemUiOverlayStyle.light)
+          .copyWith(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: headerScheme.brightness == Brightness.light
+                ? Brightness.dark
+                : Brightness.light,
+            statusBarBrightness: headerScheme.brightness,
+          ),
       expandedHeight: expandedHeight,
       pinned: true,
       stretch: true,
