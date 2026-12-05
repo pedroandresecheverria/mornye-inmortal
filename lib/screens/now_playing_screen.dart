@@ -2431,7 +2431,7 @@ class _AccordBlendPainter extends CustomPainter {
 
     final dtH = HSLColor.fromColor(deepTint);
     mornyeNowPlayingLiveTint.value = dtH.saturation >= 0.06
-        ? dtH.withSaturation((dtH.saturation * 1.35).clamp(0.38, 0.88)).withLightness(0.32).toColor()
+        ? dtH.withSaturation((dtH.saturation * 0.72).clamp(0.16, 0.45)).withLightness(0.15).toColor()
         : const Color(0xFF242428);
     if (prevTex != null && eased < 1.0) {
       _drawSet(canvas, size, prevTex, 1.0, tsRad, beRad, frameRad);
