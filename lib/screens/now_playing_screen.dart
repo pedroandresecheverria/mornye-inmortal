@@ -2441,17 +2441,10 @@ class _AccordBlendPainter extends CustomPainter {
     }
 
     // Cupertino BlendView exact frontShadeColor (#66000000 dark / #59000000 light) + subtle SoftLight depth
-    final overlayAlpha = darkMode ? (shallowBlur ? 0.36 : 0.40) : (shallowBlur ? 0.28 : 0.35);
+    final overlayAlpha = darkMode ? (shallowBlur ? 0.37 : 0.42) : (shallowBlur ? 0.28 : 0.35);
     canvas.drawRect(
       bounds,
       Paint()..color = Color.fromRGBO(0, 0, 0, overlayAlpha),
-    );
-    final softWave = 0.5 + 0.5 * math.cos(tsRad * 2.0);
-    canvas.drawRect(
-      bounds,
-      Paint()
-        ..blendMode = BlendMode.softLight
-        ..color = Color.fromRGBO(0, 0, 0, (0.08 + 0.08 * softWave)),
     );
   }
 

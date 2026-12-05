@@ -606,17 +606,17 @@ class MornyeContextMenu extends StatelessWidget {
           ? alb.color
           : Color.alphaBlend(
               (ah.saturation < 0.06
-                      ? const Color(0xFF26262A)
-                      : ah.withSaturation((ah.saturation * 1.25).clamp(0.38, 0.85)).withLightness(0.24).toColor())
-                  .withValues(alpha: 0.86),
-              const Color(0xFF141418),
+                      ? const Color(0xFF222226)
+                      : ah.withSaturation((ah.saturation * 0.45).clamp(0.08, 0.28)).withLightness(0.12).toColor())
+                  .withValues(alpha: 0.55),
+              const Color(0xFF1A1A1E),
             );
     } else if (liveNP != null) {
       final h = HSLColor.fromColor(liveNP);
       final satC = h.saturation < 0.06
-          ? const Color(0xFF242428)
-          : h.withSaturation((h.saturation * 1.25).clamp(0.42, 0.88)).withLightness(0.26).toColor();
-      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.86), const Color(0xFF141418));
+          ? const Color(0xFF222226)
+          : h.withSaturation((h.saturation * 0.45).clamp(0.08, 0.28)).withLightness(0.12).toColor();
+      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.55), const Color(0xFF1A1A1E));
     } else {
       richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
     }
