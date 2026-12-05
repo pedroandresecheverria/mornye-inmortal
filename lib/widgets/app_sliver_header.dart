@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mornye/theme/app_tokens.dart';
 import 'package:mornye/theme/mornye_theme.dart';
@@ -6,6 +7,75 @@ import 'package:mornye/widgets/app_icon.dart';
 import 'package:mornye/widgets/app_icon_button.dart';
 import 'package:mornye/utils/adaptive_layout.dart';
 import 'package:mornye/utils/app_bar_layout.dart';
+
+class AppHeaderCollapseScope extends InheritedNotifier<ValueNotifier<double>> {
+  const AppHeaderCollapseScope({
+    super.key,
+    required ValueNotifier<double> super.notifier,
+    required super.child,
+  });
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppHeaderCollapseScope>()?.notifier?.value ?? 0.0;
+}
+
+class HeaderCollapsibleAction extends StatelessWidget {
+  const HeaderCollapsibleAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Widget icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final collapseT = AppHeaderCollapseScope.of(context);
+    final expandText = (1.0 - (collapseT / 0.55)).clamp(0.0, 1.0);
+    final curved = Curves.easeOutCubic.transform(expandText);
+    final fg = IconTheme.of(context).color ?? Theme.of(context).colorScheme.primary;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10.0 + 4.0 * curved),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                if (curved > 0.01)
+                  ClipRect(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: curved,
+                      child: Opacity(
+                        opacity: curved,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 6),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class AppSliverHeader extends StatelessWidget {
   const AppSliverHeader.tabRoot({
@@ -74,10 +144,10 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
     return h;
   }
 
-  static bool _isNestedNavigatorRoot(BuildContext context) {
-    if (ModalRoute.of(context)?.canPop ?? true) return false;
-    final nav = Navigator.maybeOf(context);
-    return nav != null && !identical(nav, Navigator.maybeOf(context, rootNavigator: true));
+  static bool _canGoBackInAnyNav(BuildContext context) {
+    if (ModalRoute.of(context)?.canPop ?? false) return true;
+    if (Navigator.maybeOf(context)?.canPop() ?? false) return true;
+    return false;
   }
 
   Widget _albumMatchedBubble(ColorScheme cs, bool isDark, Widget child, {EdgeInsets margin = const EdgeInsets.symmetric(horizontal: 4)}) {
@@ -91,42 +161,35 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
         final stroke = isDark ? const Color(0x22FFFFFF) : const Color(0x16000000);
         final fg = Color.lerp(cs.primary, cs.onSurface, b)!;
         final baseTheme = Theme.of(context);
-        return Center(
-          child: Container(
-            margin: margin,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
-            decoration: BoxDecoration(
-              color: baseFill.withValues(alpha: (isDark ? 0.88 : 0.94) * b),
-              borderRadius: BorderRadius.circular(999),
-              border: b > 0.05 ? Border.all(color: stroke.withValues(alpha: stroke.a * b), width: 0.7) : null,
-              boxShadow: b > 0.08
-                  ? [BoxShadow(color: Colors.black.withValues(alpha: (isDark ? 0.28 : 0.09) * b), blurRadius: 12, offset: const Offset(0, 3))]
-                  : null,
-            ),
-            child: Theme(
-              data: baseTheme.copyWith(
-                iconTheme: baseTheme.iconTheme.copyWith(color: fg, size: 24),
-                iconButtonTheme: IconButtonThemeData(
-                  style: IconButton.styleFrom(
-                    foregroundColor: fg,
-                    iconSize: 24,
-                    minimumSize: const Size.square(44),
-                    padding: EdgeInsets.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-                textButtonTheme: TextButtonThemeData(
-                  style: TextButton.styleFrom(
-                    foregroundColor: fg,
-                    iconColor: fg,
-                    iconSize: 22,
-                    minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
+        return AppHeaderCollapseScope(
+          notifier: _collapse,
+          child: Center(
+            child: Container(
+              margin: margin,
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
+              decoration: BoxDecoration(
+                color: baseFill.withValues(alpha: (isDark ? 0.88 : 0.94) * b),
+                borderRadius: BorderRadius.circular(999),
+                border: b > 0.05 ? Border.all(color: stroke.withValues(alpha: stroke.a * b), width: 0.7) : null,
+                boxShadow: b > 0.08
+                    ? [BoxShadow(color: Colors.black.withValues(alpha: (isDark ? 0.28 : 0.09) * b), blurRadius: 12, offset: const Offset(0, 3))]
+                    : null,
               ),
-              child: w!,
+              child: Theme(
+                data: baseTheme.copyWith(
+                  iconTheme: baseTheme.iconTheme.copyWith(color: fg, size: 24),
+                  iconButtonTheme: IconButtonThemeData(
+                    style: IconButton.styleFrom(
+                      foregroundColor: fg,
+                      iconSize: 24,
+                      minimumSize: const Size.square(44),
+                      padding: EdgeInsets.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+                child: w!,
+              ),
             ),
           ),
         );
@@ -143,21 +206,27 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final topPad = normalizedHeaderTopPadding(context);
-    final showLeading = h._showLeading && (h.leading != null || !_isNestedNavigatorRoot(context));
+    final showLeading = h._showLeading && (h.leading != null || _canGoBackInAnyNav(context));
     final sz = MediaQuery.sizeOf(context);
     final shortH = sz.height < sz.width && sz.height < 720 ? tokens.headerExpandedHeight - 24 : tokens.headerExpandedHeight;
     final expH = showLeading ? math.max(shortH, AppTokens.standard.headerExpandedHeight) : shortH;
     final maxH = expH + topPad;
     final edge = detailHeaderEdgeInset(context);
 
+    final sysOverlay = (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+    );
+
     Widget? leadW;
     if (showLeading) {
       final raw = h.leading ??
           (mornye
-              ? AppIconButton(
+              ? IconButton(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  icon: const AppIcon(Icons.chevron_left, size: 26),
-                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.chevron_left, size: 28),
+                  onPressed: () => Navigator.maybePop(context),
                 )
               : AppIconButton.filledTonal(
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
@@ -166,7 +235,7 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
                     backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHighest),
                     foregroundColor: WidgetStatePropertyAll(cs.onSurface),
                   ),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.maybePop(context),
                 ));
       leadW = Padding(
         padding: EdgeInsetsDirectional.only(start: edge),
@@ -179,6 +248,7 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
         : h.actions;
 
     return SliverAppBar(
+      systemOverlayStyle: sysOverlay,
       expandedHeight: maxH,
       collapsedHeight: kToolbarHeight,
       floating: false,

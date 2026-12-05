@@ -392,14 +392,14 @@ class _MornyeLibraryScreenState extends ConsumerState<MornyeLibraryScreen> {
                 (s) => s.notCompletedItemIds.length,
               ),
             );
-            return TextButton.icon(
+            return HeaderCollapsibleAction(
               onPressed: () => widget.onOpenSection('downloads'),
               icon: Badge(
                 isLabelVisible: count > 0,
                 label: Text('$count'),
                 child: const Icon(Icons.downloading_outlined),
               ),
-              label: Text(context.l10n.libraryDownloads),
+              label: context.l10n.libraryDownloads,
             );
           },
         )
