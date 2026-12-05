@@ -186,6 +186,16 @@ class AlbumDetailHeader extends StatelessWidget {
       const AppMotionSpec(Duration(milliseconds: 180), Curves.linear),
     );
     Widget toolbar({bool collapsed = true}) => SliverAppBar(
+      systemOverlayStyle: (scheme.brightness == Brightness.light
+              ? SystemUiOverlayStyle.dark
+              : SystemUiOverlayStyle.light)
+          .copyWith(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: scheme.brightness == Brightness.light
+                ? Brightness.dark
+                : Brightness.light,
+            statusBarBrightness: scheme.brightness,
+          ),
       pinned: true,
       backgroundColor: context.isMornye
           ? Colors.transparent

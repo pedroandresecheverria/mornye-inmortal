@@ -414,10 +414,21 @@ class _MornyeAppleAlbumSurfaceState extends State<MornyeAppleAlbumSurface> {
       primary: fg,
       onPrimary: _pal.light ? Colors.white : const Color(0xFF111113),
     );
+    final route = ModalRoute.of(context);
+    if (route != null && route.isCurrent) {
+      ShellNavigationService.setChromeBrightness(
+        owner: this,
+        route: route,
+        brightness: br,
+        surface: _pal.top,
+      );
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: _pal.light
-          ? SystemUiOverlayStyle.dark
-          : SystemUiOverlayStyle.light,
+      value: (_pal.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light).copyWith(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: _pal.light ? Brightness.dark : Brightness.light,
+        statusBarBrightness: br,
+      ),
       child: Theme(
         data: base.copyWith(
           brightness: br,
