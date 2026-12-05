@@ -667,11 +667,18 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       final line = _lines[i];
       if (line.isBackground || line.time >= start) continue;
       if (line.text.isEmpty) return focus;
-      final end = line.end;
       final held = _displayLayout.focusForLine[i];
-      return activeLines.contains(i) && end != null && end > position
-          ? held
-          : focus;
+      var singing = activeLines.contains(i) && line.end != null && line.end! > position;
+      if (!singing) {
+        for (var j = i + 1; j < _lines.length && _lines[j].isBackground; j++) {
+          final bgEnd = _lines[j].end;
+          if ((activeLines.contains(j) || _lines[j].time <= position) && bgEnd != null && bgEnd > position) {
+            singing = true;
+            break;
+          }
+        }
+      }
+      return singing ? held : focus;
     }
     return focus;
   }
@@ -1006,7 +1013,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         _scroll.jumpTo(offset);
       } else {
         _startScrollMotion(row, offset - position.pixels);
-        await _scroll.animateTo(offset, duration: duration, curve: curve);
+        await _scroll.animateTo(offset, duration: context.isMornye ? const Duration(milliseconds: 620) : duration, curve: context.isMornye ? const Cubic(0.4, 0.2, 0.0, 1.0) : curve);
       }
       return;
     }
@@ -1428,23 +1435,12 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 ),
               );
               if (mornye) {
-                content = AnimatedScale(
-                  scale: isActive ? 1.0 : 0.97,
-                  alignment: textAlign == TextAlign.right
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  duration: const Duration(milliseconds: 350),
-                  curve: const Cubic(0.4, 0.2, 0.0, 1.0),
-                  child: content,
-                );
                 final activeLead = active < 0 ? -1 : _focus;
                 final distance = activeLead < 0
                     ? row + 1
                     : (_displayLayout.rowForLine[leadIndex] -
                               _displayLayout.rowForLine[activeLead])
                           .abs();
-                // Nearby lines need visible defocus at the larger lyric size;
-                // progressively soften lines further from the current one.
                 final sigma = line.isBackground || !blurLyrics || _userScrolling || isActive || leadIndex == activeLead
                     ? 0.0
                     : blurStrength *
@@ -1455,17 +1451,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                               : distance == 2
                               ? 3.6
                               : 4.8);
-                content = TweenAnimationBuilder<double>(
-                  tween: Tween(end: sigma),
-                  duration: motion,
-                  curve: Curves.easeInOutCubic,
+                content = LyricBlur(
+                  sigma: sigma,
+                  settled: sigma > 0.25,
+                  blendPlus: useRowPlus,
                   child: content,
-                  builder: (context, value, child) => LyricBlur(
-                    sigma: value,
-                    settled: value == sigma && value > 0.25,
-                    blendPlus: useRowPlus,
-                    child: child!,
-                  ),
                 );
                 content = FittedBox(
                   fit: BoxFit.scaleDown,
@@ -1483,8 +1473,22 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                 child: content,
               );
               if (mornye && line.isBackground) {
-                final bgShow = isActive || index == _active + 1;
-                content = _DelayedBgVocal(show: bgShow, child: content);
+                final bgShow = isActive ||
+                    _activeLines.contains(index) ||
+                    (index > 0 && !_lines[index - 1].isBackground && (_active == index - 1 || _activeLines.contains(index - 1)));
+                return _DelayedBgDrawer(
+                  show: bgShow,
+                  child: Padding(
+                    padding: _linePadding(index),
+                    child: Align(
+                      alignment: (textAlign == TextAlign.end
+                              ? AlignmentDirectional.centerEnd
+                              : AlignmentDirectional.centerStart)
+                          .resolve(lineDirection),
+                      child: content,
+                    ),
+                  ),
+                );
               }
               return _revealRow(
                 index,
@@ -1510,14 +1514,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                     child: AnimatedScale(
                       // Focus changes paint scale, never font metrics or
                       // wrapping shared by the plain and word-timed line.
-                      scale: isActive ? 1.0 : 0.96,
+                      scale: isActive ? 1.0 : 0.97,
                       alignment:
                           (textAlign == TextAlign.end
                                   ? AlignmentDirectional.centerEnd
                                   : AlignmentDirectional.centerStart)
                               .resolve(lineDirection),
-                      duration: motion,
-                      curve: Curves.easeOutCubic,
+                      duration: mornye ? const Duration(milliseconds: 520) : motion,
+                      curve: mornye ? const Cubic(0.4, 0.2, 0.0, 1.0) : Curves.easeOutCubic,
                       child: AnimatedOpacity(
                         opacity: mornye
                             ? (rowPlusAlpha <= 0.001 ? 0.0 : (useRowPlus ? 1.0 : rowPlusAlpha))
@@ -1864,31 +1868,37 @@ class LyricsCredits extends StatelessWidget {
 }
 
 
-class _DelayedBgVocal extends StatefulWidget {
-  const _DelayedBgVocal({required this.show, required this.child});
+class _DelayedBgDrawer extends StatefulWidget {
+  const _DelayedBgDrawer({required this.show, required this.child});
   final bool show;
   final Widget child;
 
   @override
-  State<_DelayedBgVocal> createState() => _DelayedBgVocalState();
+  State<_DelayedBgDrawer> createState() => _DelayedBgDrawerState();
 }
 
-class _DelayedBgVocalState extends State<_DelayedBgVocal>
+class _DelayedBgDrawerState extends State<_DelayedBgDrawer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 240),
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 240),
     value: widget.show ? 1.0 : 0.0,
   );
+  int _token = 0;
 
   @override
-  void didUpdateWidget(covariant _DelayedBgVocal oldWidget) {
+  void didUpdateWidget(covariant _DelayedBgDrawer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.show && !oldWidget.show) {
-      Future<void>.delayed(const Duration(milliseconds: 120), () {
-        if (mounted && widget.show) _ctrl.forward(from: 0.0);
+      final t = ++_token;
+      Future<void>.delayed(const Duration(milliseconds: 145), () {
+        if (mounted && _token == t && widget.show) {
+          _ctrl.forward();
+        }
       });
     } else if (!widget.show && oldWidget.show) {
+      ++_token;
       _ctrl.reverse();
     }
   }
@@ -1904,11 +1914,17 @@ class _DelayedBgVocalState extends State<_DelayedBgVocal>
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (context, child) {
-        final v = Curves.easeOutCubic.transform(_ctrl.value);
-        if (v <= 0.005) return const SizedBox.shrink();
-        return Transform.translate(
-          offset: Offset(0, (1.0 - v) * 4.0),
-          child: child,
+        if (_ctrl.value <= 0.002) return const SizedBox.shrink();
+        final curved = const Cubic(0.22, 1.0, 0.36, 1.0).transform(_ctrl.value);
+        return ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            heightFactor: curved,
+            child: Transform.translate(
+              offset: Offset(0, (1.0 - curved) * -6.0),
+              child: child,
+            ),
+          ),
         );
       },
       child: widget.child,
