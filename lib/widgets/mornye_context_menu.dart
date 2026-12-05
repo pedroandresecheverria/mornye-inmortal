@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 import 'package:mornye/screens/now_playing_screen.dart' show mornyeNowPlayingLiveTint, mornyeNowPlayingOpen;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
@@ -547,7 +546,7 @@ class _MenuSurface extends StatelessWidget {
       highlightBorder: true,
       highlightIntensity: 0.16,
       tintColor: theme.extension<MornyeTheme>()?.chromeSurface ?? (dark ? const Color(0xff414141) : Colors.white),
-      tintOpacity: dark ? 0.91 : 0.92,
+      tintOpacity: dark ? 0.97 : 0.95,
       child: child,
     );
     final flight = _MenuFlight.maybeOf(context);
@@ -608,16 +607,16 @@ class MornyeContextMenu extends StatelessWidget {
           : Color.alphaBlend(
               (ah.saturation < 0.05
                       ? const Color(0xFF161616)
-                      : ah.withSaturation((ah.saturation * 1.20).clamp(0.52, 0.88)).withLightness(0.15).toColor())
-                  .withValues(alpha: 0.78),
-              const Color(0xFF070707),
+                      : ah.withSaturation((ah.saturation * 1.20).clamp(0.52, 0.88)).withLightness(0.13).toColor())
+                  .withValues(alpha: 0.86),
+              const Color(0xFF050505),
             );
     } else if (liveNP != null) {
       final h = HSLColor.fromColor(liveNP);
       final satC = h.saturation < 0.05
           ? const Color(0xFF161616)
-          : h.withSaturation((h.saturation * 1.20).clamp(0.55, 0.90)).withLightness(0.15).toColor();
-      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.78), const Color(0xFF070707));
+          : h.withSaturation((h.saturation * 1.20).clamp(0.55, 0.90)).withLightness(0.13).toColor();
+      richPopupTint = Color.alphaBlend(satC.withValues(alpha: 0.86), const Color(0xFF050505));
     } else {
       richPopupTint = Theme.of(context).extension<MornyeTheme>()?.chromeSurface;
     }
@@ -672,12 +671,8 @@ class MornyeContextMenu extends StatelessWidget {
     );
     return Theme(
       data: theme,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: _MenuSurface(
-            child: LayoutBuilder(
+      child: _MenuSurface(
+        child: LayoutBuilder(
           builder: (context, constraints) {
             // Let the entire menu scroll when pinning the shortcuts would
             // leave too little room for a row in landscape or large text.
@@ -698,8 +693,6 @@ class MornyeContextMenu extends StatelessWidget {
               ],
             );
           },
-        ),
-          ),
         ),
       ),
     );

@@ -38,7 +38,7 @@ class LyricScrollMotion extends StatefulWidget {
 
   // Softer than the scroll, so later rows keep trailing it.
   static final _spring = SpringSimulation(
-    SpringDescription.withDampingRatio(mass: 1, stiffness: 185, ratio: 1.0),
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 155, ratio: 0.92),
     0,
     1,
     0,
@@ -62,9 +62,9 @@ class _LyricScrollMotionState extends State<LyricScrollMotion> {
     );
     final inherited = _initialOffset * (1 - scroll);
     if (motion.rowsAfterFocus <= 0) return inherited;
-    final delay = motion.rowsAfterFocus.clamp(1, 5) * 0.018;
+    final delay = motion.rowsAfterFocus.clamp(1, 6) * 0.024;
     final following = t <= delay ? 0.0 : LyricScrollMotion._spring.x(t - delay);
-    return (inherited * 0.45) + (motion.distance * 0.42).clamp(-22.0, 22.0) * (scroll - following);
+    return (inherited * 0.62) + (motion.distance * 0.60).clamp(-36.0, 36.0) * (scroll - following);
   }
 
   @override
