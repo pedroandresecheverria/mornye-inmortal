@@ -33,12 +33,12 @@ class LyricScrollMotion extends StatefulWidget {
   /// either and settles without overshoot. A plain critically damped spring
   /// accelerates hardest on its first frame, which read as a jerk, above all
   /// when that frame was late; this one arrives just as soon.
-  static const scrollDuration = Duration(milliseconds: 550);
+  static const scrollDuration = Duration(milliseconds: 620);
   static final Curve scrollCurve = _SoftSpringCurve(20, scrollDuration);
 
   // Softer than the scroll, so later rows keep trailing it.
   static final _spring = SpringSimulation(
-    SpringDescription.withDampingRatio(mass: 1, stiffness: 121, ratio: 0.85),
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 185, ratio: 1.0),
     0,
     1,
     0,
@@ -62,9 +62,9 @@ class _LyricScrollMotionState extends State<LyricScrollMotion> {
     );
     final inherited = _initialOffset * (1 - scroll);
     if (motion.rowsAfterFocus <= 0) return inherited;
-    final delay = motion.rowsAfterFocus.clamp(1, 6) * 0.035;
+    final delay = motion.rowsAfterFocus.clamp(1, 5) * 0.018;
     final following = t <= delay ? 0.0 : LyricScrollMotion._spring.x(t - delay);
-    return inherited + motion.distance.clamp(-96, 96) * (scroll - following);
+    return (inherited * 0.45) + (motion.distance * 0.42).clamp(-22.0, 22.0) * (scroll - following);
   }
 
   @override

@@ -1971,13 +1971,13 @@ class _AccordDynamicBlendBackgroundState
 
     _acc += dt;
     // 60 Hz VSync pacing (~15.5ms) keeping CPU ~20% while UI runs at 120 FPS
-    if (_acc < 0.033) return;
+    if (_acc < 0.016) return;
     final step = _acc;
     _acc = 0.0;
 
     var dirty = false;
     final nowUs = DateTime.now().microsecondsSinceEpoch;
-    final canAdvanceGlobal = (nowUs - _AccordBlendCache._lastGlobalTickUs).abs() > 24000;
+    final canAdvanceGlobal = (nowUs - _AccordBlendCache._lastGlobalTickUs).abs() > 14000;
     if (widget.isPlaying && !_isRouteTransitioning && canAdvanceGlobal) {
       _AccordBlendCache._lastGlobalTickUs = nowUs;
       _AccordBlendCache.sharedTsRad =
@@ -2430,9 +2430,9 @@ class _AccordBlendPainter extends CustomPainter {
     canvas.drawRect(bounds, ambientPaint);
 
     final dtH = HSLColor.fromColor(deepTint);
-    mornyeNowPlayingLiveTint.value = dtH.saturation >= 0.06
-        ? Color.alphaBlend(dtH.withSaturation((dtH.saturation * 0.55).clamp(0.10, 0.34)).withLightness(0.14).toColor().withValues(alpha: 0.42), const Color(0xFF222225))
-        : const Color(0xFF242428);
+    mornyeNowPlayingLiveTint.value = dtH.saturation >= 0.05
+        ? dtH.withSaturation((dtH.saturation * 1.35).clamp(0.55, 0.92)).withLightness(0.18).toColor()
+        : const Color(0xFF141414);
     if (prevTex != null && eased < 1.0) {
       _drawSet(canvas, size, prevTex, 1.0, tsRad, beRad, frameRad);
     }
