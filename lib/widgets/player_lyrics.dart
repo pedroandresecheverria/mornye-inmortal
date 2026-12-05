@@ -700,7 +700,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     if (indexChanged && previousActive >= 0 && active > previousActive) {
       _justFinishedLine = previousActive;
       final tok = ++_finishToken;
-      Future<void>.delayed(const Duration(milliseconds: 380), () {
+      Future<void>.delayed(const Duration(milliseconds: 660), () {
         if (mounted && _finishToken == tok && _justFinishedLine != -1) {
           setState(() => _justFinishedLine = -1);
         }
