@@ -1980,12 +1980,13 @@ class _AccordDynamicBlendBackgroundState
     final canAdvanceGlobal = (nowUs - _AccordBlendCache._lastGlobalTickUs).abs() > 14000;
     if (widget.isPlaying && !_isRouteTransitioning && canAdvanceGlobal) {
       _AccordBlendCache._lastGlobalTickUs = nowUs;
+      final speedMul = widget.shallowBlur ? 1.0 : 0.33;
       _AccordBlendCache.sharedTsRad =
-          (_AccordBlendCache.sharedTsRad + step * _tsSpeedRad) % _twoPi;
+          (_AccordBlendCache.sharedTsRad + step * _tsSpeedRad * speedMul) % _twoPi;
       _AccordBlendCache.sharedBeRad =
-          (_AccordBlendCache.sharedBeRad + step * _beSpeedRad) % _twoPi;
+          (_AccordBlendCache.sharedBeRad + step * _beSpeedRad * speedMul) % _twoPi;
       _AccordBlendCache.sharedFrameRad =
-          (_AccordBlendCache.sharedFrameRad + step * _frameSpeedRad) % _twoPi;
+          (_AccordBlendCache.sharedFrameRad + step * _frameSpeedRad * speedMul) % _twoPi;
 
       _renderState.tsRad = _AccordBlendCache.sharedTsRad;
       _renderState.beRad = _AccordBlendCache.sharedBeRad;
@@ -2441,7 +2442,7 @@ class _AccordBlendPainter extends CustomPainter {
     }
 
     // Cupertino BlendView exact frontShadeColor (#66000000 dark / #59000000 light) + subtle SoftLight depth
-    final overlayAlpha = darkMode ? (shallowBlur ? 0.37 : 0.33) : (shallowBlur ? 0.28 : 0.28);
+    final overlayAlpha = darkMode ? (shallowBlur ? 0.37 : 0.39) : (shallowBlur ? 0.28 : 0.31);
     canvas.drawRect(
       bounds,
       Paint()..color = Color.fromRGBO(0, 0, 0, overlayAlpha),
