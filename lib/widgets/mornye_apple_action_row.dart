@@ -436,7 +436,7 @@ class MornyeAppleAlbumFooter extends StatelessWidget {
     final dateLine = _fmtDate(context, releaseDate);
     final copy = copyright?.trim() ?? '', lbl = label?.trim() ?? '';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

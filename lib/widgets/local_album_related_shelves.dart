@@ -146,7 +146,7 @@ class LocalAlbumRelatedShelves extends ConsumerWidget {
 
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 24),
+        padding: const EdgeInsets.only(top: 0, bottom: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -197,7 +197,7 @@ class _ShelfSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(edge, 22, edge, 10),
+          padding: EdgeInsets.fromLTRB(edge, 14, edge, 10),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTapHeader,

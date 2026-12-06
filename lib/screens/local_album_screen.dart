@@ -1036,6 +1036,7 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
                 ? null
                 : () => enterSelectionMode(track.id),
             onMore: () => _openMetadata(track),
+            onMoreWithContext: (btnCtx) => _showRowPopupMenu(btnCtx, track, isCurrent, isPlaying),
             ),
           );
         }
