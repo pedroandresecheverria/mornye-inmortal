@@ -1,3 +1,4 @@
+import 'package:mornye/widgets/mornye_context_menu.dart';
 import 'dart:io';
 import 'dart:math';
 import 'package:audio_service/audio_service.dart' show MediaItem;
@@ -924,10 +925,6 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
   }
 
   void _showRowPopupMenu(BuildContext btnCtx, LocalLibraryItem track, bool isCurrent, bool isPlaying) {
-    final box = btnCtx.findRenderObject();
-    final pos = (box is RenderBox && box.hasSize)
-        ? box.localToGlobal(Offset(box.size.width, box.size.height))
-        : MediaQuery.sizeOf(btnCtx).center(Offset.zero);
     final singleItem = [UnifiedLibraryItem.fromLocalLibrary(track)];
     final baseGroups = libraryTrackMenuGroups(
       btnCtx,
@@ -941,22 +938,45 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
       onConvert: () => showBatchConvertSheet(context, ref, singleItem, onExitSelectionMode: () {}),
       onDelete: () => _deleteSelected([track]),
     );
-    final playAction = ContextMenuAction(
-      icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-      label: isPlaying ? btnCtx.l10n.actionPause : btnCtx.l10n.trackMetadataPlay,
-      onSelected: isCurrent
-          ? () => ref.read(musicPlayerControllerProvider).togglePlayPause(isPlaying)
-          : () => _openFile(track),
-    );
-    final groups = <List<ContextMenuAction>>[
+    final playLabel = isPlaying ? btnCtx.l10n.actionPause : btnCtx.l10n.trackMetadataPlay;
+    final playRun = isCurrent
+        ? () => ref.read(musicPlayerControllerProvider).togglePlayPause(isPlaying)
+        : () => _openFile(track);
+
+    final rawGroups = <List<ContextMenuAction>>[
       [
-        playAction,
+        ContextMenuAction(
+          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          label: playLabel,
+          onSelected: playRun,
+        ),
         if (baseGroups.isNotEmpty)
-          ...baseGroups.first.where((a) => a.label != playAction.label),
+          ...baseGroups.first.where((a) => a.label != playLabel),
       ],
       ...baseGroups.skip(1),
     ];
-    showContextMenu(btnCtx, position: pos, groups: groups);
+
+    showMornyeContextMenu<VoidCallback>(
+      context: btnCtx,
+      anchor: mornyeMenuAnchor(btnCtx),
+      builder: (menuCtx) => MornyeContextMenu(
+        groups: [
+          for (final g in rawGroups)
+            [
+              for (final a in g)
+                MornyeMenuAction(
+                  icon: a.icon,
+                  label: a.label,
+                  selected: a.checked,
+                  destructive: a.destructive,
+                  onPressed: a.onSelected == null
+                      ? null
+                      : () => Navigator.of(menuCtx).pop(a.onSelected),
+                ),
+            ],
+        ],
+      ),
+    ).then((picked) => picked?.call());
   }
 
   Widget _buildTrackItem(BuildContext context, LocalLibraryItem track) {
