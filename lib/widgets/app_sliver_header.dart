@@ -164,7 +164,7 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
     return false;
   }
 
-  Widget _albumMatchedBubble(ColorScheme cs, bool isDark, Widget child, {EdgeInsets margin = const EdgeInsets.symmetric(horizontal: 4)}) {
+  Widget _albumMatchedBubble(ColorScheme cs, bool isDark, Widget child, {EdgeInsets margin = const EdgeInsets.symmetric(horizontal: 4), bool allowWide = false}) {
     return ValueListenableBuilder<double>(
       valueListenable: _collapse,
       builder: (context, t, w) {
@@ -193,7 +193,7 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
               margin: margin,
               constraints: BoxConstraints(
                 minWidth: 44,
-                maxWidth: innerW is HeaderCollapsibleAction ? double.infinity : 44,
+                maxWidth: allowWide ? double.infinity : 44,
                 minHeight: 44,
                 maxHeight: 44,
               ),
@@ -285,7 +285,7 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
     }
 
     final acts = (mornye && h.actions != null)
-        ? <Widget>[for (final a in h.actions!) _albumMatchedBubble(cs, isDark, a)]
+        ? <Widget>[for (var i = 0; i < h.actions!.length; i++) _albumMatchedBubble(cs, isDark, h.actions![i], allowWide: !h._showLeading && i == h.actions!.length - 1)]
         : h.actions;
 
     return SliverAppBar(
