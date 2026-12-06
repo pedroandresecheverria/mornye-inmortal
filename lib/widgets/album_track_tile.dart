@@ -31,6 +31,7 @@ class AlbumTrackTile extends ConsumerWidget {
     this.isPlaying = false,
     this.queueSwipe,
     this.filePath,
+    this.onMoreWithContext,
   });
 
   final int? trackNumber;
@@ -54,6 +55,7 @@ class AlbumTrackTile extends ConsumerWidget {
 
   /// The track's file. A CUE virtual track's tap opens it ([songRowTap]).
   final String? filePath;
+  final ValueChanged<BuildContext>? onMoreWithContext;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,10 +81,12 @@ class AlbumTrackTile extends ConsumerWidget {
       ),
       title: trackName,
       subtitle: subtitle,
-      trailing: SongRowButton(
-        playButton: AlbumTrackPlayButton(isPlaying: isPlaying, onPlay: onPlay),
-        onOpenDetails: onOpen,
-        path: filePath,
+      trailing: Builder(
+        builder: (btnCtx) => SongRowButton(
+          playButton: AlbumTrackPlayButton(isPlaying: isPlaying, onPlay: onPlay),
+          onOpenDetails: onMoreWithContext != null ? () => onMoreWithContext!(btnCtx) : onOpen,
+          path: filePath,
+        ),
       ),
     );
   }

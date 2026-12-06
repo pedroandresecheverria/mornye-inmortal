@@ -49,11 +49,17 @@ class HeaderCollapsibleAction extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             onTap: onPressed,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
+              constraints: BoxConstraints(
+                minWidth: 44,
+                maxWidth: wf <= 0.01 ? 44 : double.infinity,
+                minHeight: 44,
+                maxHeight: 44,
+              ),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: padH),
+                padding: EdgeInsets.symmetric(horizontal: wf <= 0.01 ? 0 : padH),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     icon,
                     if (wf > 0.005)
@@ -185,7 +191,12 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
           child: Center(
             child: Container(
               margin: margin,
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44, maxHeight: 44),
+              constraints: BoxConstraints(
+                minWidth: 44,
+                maxWidth: innerW is HeaderCollapsibleAction ? double.infinity : 44,
+                minHeight: 44,
+                maxHeight: 44,
+              ),
               decoration: BoxDecoration(
                 color: baseFill.withValues(alpha: (isDark ? 0.88 : 0.94) * b),
                 borderRadius: BorderRadius.circular(999),
@@ -202,6 +213,8 @@ class _AppSliverHeaderHostState extends State<_AppSliverHeaderHost> {
                       foregroundColor: fg,
                       iconSize: 24,
                       minimumSize: const Size.square(44),
+                      maximumSize: const Size.square(44),
+                      fixedSize: const Size.square(44),
                       padding: EdgeInsets.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),

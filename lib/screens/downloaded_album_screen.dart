@@ -1,3 +1,4 @@
+import 'package:mornye/widgets/mornye_context_menu.dart';
 import 'package:mornye/widgets/local_album_related_shelves.dart';
 import 'dart:io';
 import 'dart:math';
@@ -852,6 +853,64 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
     );
   }
 
+  void _showDownloadedRowPopup(
+    BuildContext btnCtx,
+    DownloadHistoryItem track,
+    List<DownloadHistoryItem> allTracks,
+    int idx,
+    bool isCurrent,
+    bool isPlaying,
+  ) {
+    final singleItem = [UnifiedLibraryItem.fromDownloadHistory(track)];
+    final baseGroups = libraryTrackMenuGroups(
+      btnCtx,
+      ref,
+      items: singleItem,
+      onPlay: isCurrent
+          ? () => ref.read(musicPlayerControllerProvider).togglePlayPause(isPlaying)
+          : () => _openFile(track, queueItems: allTracks),
+      onOpenDetails: () => _navigateToMetadataScreen(track, navigationItems: allTracks, navigationIndex: idx),
+      onReEnrich: () => _reEnrichSelected([track]),
+      onConvert: () => showBatchConvertSheet(context, ref, singleItem, onExitSelectionMode: () {}),
+      onDelete: () => _deleteSelected([track]),
+    );
+    final playLabel = isPlaying ? btnCtx.l10n.actionPause : btnCtx.l10n.trackMetadataPlay;
+    final playRun = isCurrent
+        ? () => ref.read(musicPlayerControllerProvider).togglePlayPause(isPlaying)
+        : () => _openFile(track, queueItems: allTracks);
+    final rawGroups = <List<ContextMenuAction>>[
+      [
+        ContextMenuAction(
+          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          label: playLabel,
+          onSelected: playRun,
+        ),
+        if (baseGroups.isNotEmpty)
+          ...baseGroups.first.where((a) => a.label != playLabel),
+      ],
+      ...baseGroups.skip(1),
+    ];
+    showMornyeContextMenu<VoidCallback>(
+      context: btnCtx,
+      anchor: mornyeMenuAnchor(btnCtx),
+      builder: (menuCtx) => MornyeContextMenu(
+        groups: [
+          for (final g in rawGroups)
+            [
+              for (final a in g)
+                MornyeMenuAction(
+                  icon: a.icon,
+                  label: a.label,
+                  selected: a.checked,
+                  destructive: a.destructive,
+                  onPressed: a.onSelected == null ? null : () => Navigator.of(menuCtx).pop(a.onSelected),
+                ),
+            ],
+        ],
+      ),
+    ).then((picked) => picked?.call());
+  }
+
   Widget _buildTrackItem(
     BuildContext context,
     DownloadHistoryItem track,
@@ -878,6 +937,14 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
           track,
           navigationItems: navigationItems,
           navigationIndex: navigationIndex,
+        ),
+        onMoreWithContext: (btnCtx) => _showDownloadedRowPopup(
+          btnCtx,
+          track,
+          navigationItems,
+          navigationIndex,
+          playback.isCurrent,
+          playback.isPlaying,
         ),
         onEnterSelectionMode: () => enterSelectionMode(track.id),
         onPlay: playback.isCurrent

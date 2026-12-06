@@ -1,3 +1,4 @@
+import 'package:mornye/providers/library_genres_provider.dart' show libraryGenreTagsFromRows;
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,13 +59,10 @@ final _localAlbumRelatedProvider = FutureProvider.autoDispose
     }..remove('');
     if (wanted.isNotEmpty) {
       final allGenreRows = await LibraryDatabase.instance.getGenreSpellings(includeLocal: includeLocal);
-      final rawTags = <String>{};
-      for (final r in allGenreRows) {
-        final raw = (r['genre'] as String?)?.trim() ?? '';
-        if (raw.isEmpty) continue;
-        final parts = splitGenreTag(raw, separator: sep).map(normalizeLookupText);
-        if (parts.any(wanted.contains)) rawTags.add(raw.toLowerCase());
-      }
+      final tagMap = libraryGenreTagsFromRows(allGenreRows, separator: sep);
+      final rawTags = <String>{
+        for (final key in wanted) ...?tagMap[key],
+      };
       if (rawTags.isNotEmpty) {
         final res = await LibraryDatabase.instance.getQueueAlbumPageResult(
           QueueLibraryDbQuery(
