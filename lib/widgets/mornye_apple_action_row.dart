@@ -170,6 +170,7 @@ class MornyeAppleTrackRow extends StatelessWidget {
     required this.onTap,
     this.onLongPress,
     required this.onMore,
+    this.onMoreWithContext,
   });
   final int? trackNumber;
   final String title;
@@ -183,6 +184,7 @@ class MornyeAppleTrackRow extends StatelessWidget {
       isLastTrack,
       showDivider;
   final VoidCallback onTap, onMore;
+  final ValueChanged<BuildContext>? onMoreWithContext;
   final VoidCallback? onLongPress;
 
   TextStyle _plusStyle(bool light, double size, FontWeight w, double alpha) =>
@@ -302,14 +304,16 @@ class MornyeAppleTrackRow extends StatelessWidget {
                       ),
                     ),
                     if (!isSelectionMode)
-                      GestureDetector(
-                        onTap: onMore,
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
-                          child: CustomPaint(
-                            size: const Size(20, 5),
-                            painter: _PlusDotsPainter(light: light),
+                      Builder(
+                        builder: (btnCtx) => GestureDetector(
+                          onTap: () => onMoreWithContext != null ? onMoreWithContext!(btnCtx) : onMore(),
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+                            child: CustomPaint(
+                              size: const Size(20, 5),
+                              painter: _PlusDotsPainter(light: light),
+                            ),
                           ),
                         ),
                       ),

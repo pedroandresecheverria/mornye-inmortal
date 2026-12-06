@@ -1631,7 +1631,6 @@ final _homeDailyLibraryAlbumsProvider = FutureProvider.autoDispose<List<LibraryB
   final page = await LibraryDatabase.instance.getQueueAlbumPageResult(
     QueueLibraryDbQuery(
       includeSingleTrackAlbums: false,
-      combineAlbumSources: true,
       includeLocal: includeLocal,
       limit: 36,
     ),
@@ -1731,9 +1730,7 @@ class _HomeTopPicksShelfState extends State<_HomeTopPicksShelf> {
   void _openLibAlbum(BuildContext context, LibraryBrowseEntry e) {
     pushPage<void>(
       context,
-      (_) => e.source == 'mixed'
-          ? LibraryMixScreen.album(album: e)
-          : e.source == 'local'
+      (_) => e.source == 'local'
               ? LocalAlbumScreen(
                   albumName: e.name,
                   artistName: e.artist,

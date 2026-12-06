@@ -550,9 +550,35 @@ class _MenuSurface extends StatelessWidget {
       child: child,
     );
     final flight = _MenuFlight.maybeOf(context);
-    return flight == null
-        ? glass(28, child)
-        : _LiquidMenuGlass(flight: flight, glass: glass, child: child);
+    if (flight == null) return glass(28, child);
+    return AnimatedBuilder(
+      animation: flight.animation,
+      child: glass(28, child),
+      builder: (context, panel) {
+        final t = flight.animation.value;
+        final curved = Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
+        final op = (t * 2.6).clamp(0.0, 1.0);
+        final box = context.findRenderObject();
+        var align = Alignment.topRight;
+        if (flight.anchor != null && box is RenderBox && box.hasSize) {
+          final topLeft = box.localToGlobal(Offset.zero);
+          final dx = ((flight.anchor!.dx - topLeft.dx) / box.size.width) * 2.0 - 1.0;
+          final dy = ((flight.anchor!.dy - topLeft.dy) / box.size.height) * 2.0 - 1.0;
+          align = Alignment(dx.clamp(-1.0, 1.0), dy.clamp(-1.0, 1.0));
+        }
+        return Opacity(
+          opacity: op,
+          child: Transform.scale(
+            scale: 0.78 + 0.22 * curved,
+            alignment: align,
+            child: IgnorePointer(
+              ignoring: t < _pressableFrom,
+              child: panel,
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

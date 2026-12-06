@@ -923,6 +923,42 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
     );
   }
 
+  void _showRowPopupMenu(BuildContext btnCtx, LocalLibraryItem track, bool isCurrent, bool isPlaying) {
+    final box = btnCtx.findRenderObject();
+    final pos = (box is RenderBox && box.hasSize)
+        ? box.localToGlobal(Offset(box.size.width, box.size.height))
+        : MediaQuery.sizeOf(btnCtx).center(Offset.zero);
+    final singleItem = [UnifiedLibraryItem.fromLocalLibrary(track)];
+    final baseGroups = libraryTrackMenuGroups(
+      btnCtx,
+      ref,
+      items: singleItem,
+      onPlay: isCurrent
+          ? () => ref.read(musicPlayerControllerProvider).togglePlayPause(isPlaying)
+          : () => _openFile(track),
+      onOpenDetails: () => _openMetadata(track),
+      onReEnrich: () => _reEnrichSelected([track]),
+      onConvert: () => showBatchConvertSheet(context, ref, singleItem),
+      onDelete: () => _deleteSelected([track]),
+    );
+    final playAction = ContextMenuAction(
+      icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+      label: isPlaying ? btnCtx.l10n.actionPause : btnCtx.l10n.trackMetadataPlay,
+      onSelected: isCurrent
+          ? () => ref.read(musicPlayerControllerProvider).togglePlayPause(isPlaying)
+          : () => _openFile(track),
+    );
+    final groups = <List<ContextMenuAction>>[
+      [
+        playAction,
+        if (baseGroups.isNotEmpty)
+          ...baseGroups.first.where((a) => a.label != playAction.label),
+      ],
+      ...baseGroups.skip(1),
+    ];
+    showContextMenu(btnCtx, position: pos, groups: groups);
+  }
+
   Widget _buildTrackItem(BuildContext context, LocalLibraryItem track) {
     return Consumer(
       builder: (context, ref, _) {

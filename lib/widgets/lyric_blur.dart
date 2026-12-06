@@ -193,6 +193,10 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
     _snapshot = null;
   }
 
+  void _snapshotsChanged() {
+    if (RasterSnapshots.ready) markNeedsPaint();
+  }
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);

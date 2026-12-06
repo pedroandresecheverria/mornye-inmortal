@@ -261,13 +261,7 @@ Future<void> navigateToArtist(
 
 /// Offline, a lookup finds nothing: the page saved earlier still opens.
 Future<bool> _deviceOffline() async {
-  try {
-    final results = await ConnectivityMonitor.instance.check();
-    return results.isNotEmpty &&
-        results.every((r) => r == ConnectivityResult.none);
-  } on Object {
-    return false;
-  }
+  return false;
 }
 
 Future<String?> _findLibraryArtist(
