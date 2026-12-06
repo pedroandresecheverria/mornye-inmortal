@@ -1,3 +1,10 @@
+import 'package:mornye/services/library_database.dart';
+import 'package:mornye/models/library_database_models.dart';
+import 'package:mornye/screens/downloaded_album_screen.dart';
+import 'package:mornye/screens/local_album_screen.dart';
+import 'package:mornye/providers/library_browse_provider.dart';
+import 'package:mornye/widgets/mornye_album_pick.dart';
+import 'package:mornye/widgets/decorative_phase.dart';
 part of 'home_tab.dart';
 
 const _homeShelfLimit = 10;
@@ -1619,10 +1626,52 @@ class _HomeMixesShelf extends StatelessWidget {
 
 /// Mornye's first shelf: the day's mixes as tall banners, a little over three
 /// to the pane on desktop and one with its neighbor peeking on phones.
-class _HomeTopPicksShelf extends StatelessWidget {
+final _homeDailyLibraryAlbumsProvider = FutureProvider.autoDispose<List<LibraryBrowseEntry>>((ref) async {
+  final includeLocal = ref.watch(settingsProvider.select((s) => s.localLibraryEnabled));
+  final page = await LibraryDatabase.instance.getQueueAlbumPageResult(
+    QueueLibraryDbQuery(
+      includeSingleTrackAlbums: false,
+      combineAlbumSources: true,
+      includeLocal: includeLocal,
+      limit: 36,
+    ),
+  );
+  final withCover = [
+    for (final r in page.rows)
+      if (((r['cover_path'] as String?)?.isNotEmpty ?? false) || ((r['cover_url'] as String?)?.isNotEmpty ?? false))
+        LibraryBrowseEntry.fromRow(r, isArtist: false),
+  ];
+  if (withCover.isEmpty) return const [];
+  final now = DateTime.now();
+  final daySeed = now.year * 10000 + now.month * 100 + now.day;
+  withCover.shuffle(math.Random(daySeed));
+  return withCover.take(4).toList(growable: false);
+});
+
+sealed class _HomePickEntry {
+  const _HomePickEntry();
+}
+
+class _MixEntry extends _HomePickEntry {
+  const _MixEntry(this.view);
+  final LibraryMixView view;
+}
+
+class _PlaylistEntry extends _HomePickEntry {
+  const _PlaylistEntry(this.item);
+  final ExploreItem item;
+}
+
+class _AlbumEntry extends _HomePickEntry {
+  const _AlbumEntry(this.album);
+  final LibraryBrowseEntry album;
+}
+
+class _HomeTopPicksShelf extends StatefulWidget {
   const _HomeTopPicksShelf({
     required this.mixes,
     required this.playlists,
+    required this.albums,
     required this.inset,
   });
 
@@ -1630,33 +1679,43 @@ class _HomeTopPicksShelf extends StatelessWidget {
 
   final List<LibraryMixView> mixes;
   final List<ExploreItem> playlists;
+  final List<LibraryBrowseEntry> albums;
   final double inset;
 
-  /// One card: mixes and playlists share the banner, so the whole shelf reads
-  /// as Mornye's own whichever service a playlist came from.
-  Widget _card({
-    required int seed,
-    required String title,
-    required String eyebrow,
-    required String subtitle,
-    required double width,
-    required VoidCallback onTap,
-  }) {
+  @override
+  State<_HomeTopPicksShelf> createState() => _HomeTopPicksShelfState();
+}
+
+class _HomeTopPicksShelfState extends State<_HomeTopPicksShelf> {
+  final DecorativePhase _drift = DecorativePhase(const Duration(seconds: 18));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncClock();
+  }
+
+  void _syncClock() {
+    final animate = !MediaQuery.disableAnimationsOf(context) && TickerMode.valuesOf(context).enabled;
+    animate ? _drift.start() : _drift.stop();
+  }
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  Widget _wrapCard({required String label, required Widget child, required VoidCallback onTap}) {
     return Semantics(
       button: true,
-      label: subtitle.isEmpty ? title : '$title, $subtitle',
+      label: label,
       excludeSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Stack(
           children: [
-            MornyeMixBanner(
-              seed: seed,
-              title: title,
-              eyebrow: eyebrow,
-              subtitle: subtitle,
-              width: width,
-            ),
+            child,
             Positioned.fill(
               child: Material(
                 color: Colors.transparent,
@@ -1669,19 +1728,64 @@ class _HomeTopPicksShelf extends StatelessWidget {
     );
   }
 
+  void _openLibAlbum(BuildContext context, LibraryBrowseEntry e) {
+    pushPage<void>(
+      context,
+      (_) => e.source == 'mixed'
+          ? LibraryMixScreen.album(album: e)
+          : e.source == 'local'
+              ? LocalAlbumScreen(
+                  albumName: e.name,
+                  artistName: e.artist,
+                  coverPath: e.cover,
+                  loadTracks: () async => [
+                    for (final r in await LibraryDatabase.instance.getQueueLocalAlbumTracksByKey(e.key))
+                      LocalLibraryItem.fromJson(r),
+                  ],
+                )
+              : DownloadedAlbumScreen(
+                  albumName: e.name,
+                  artistName: e.artist,
+                  coverUrl: e.cover,
+                ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    _syncClock();
     final l10n = context.l10n;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    final fromLibLabel = isEs ? 'De tu biblioteca' : 'From your Library';
+
+    final entries = <_HomePickEntry>[];
+    final maxLen = [widget.mixes.length, widget.albums.length, widget.playlists.length].reduce(math.max);
+    for (var i = 0; i < maxLen; i++) {
+      if (i < widget.mixes.length) entries.add(_MixEntry(widget.mixes[i]));
+      if (i < widget.albums.length) entries.add(_AlbumEntry(widget.albums[i]));
+      if (i < widget.playlists.length) entries.add(_PlaylistEntry(widget.playlists[i]));
+    }
+
     final seeds = mornyeBannerSeeds([
-      for (final view in mixes) '${view.mix.kind.name}/${view.mix.key}',
-      for (final item in playlists) 'playlist/${item.providerId}/${item.id}',
+      for (final e in entries)
+        if (e case _MixEntry(:final view))
+          '${view.mix.kind.name}/${view.mix.key}'
+        else if (e case _PlaylistEntry(:final item))
+          'playlist/${item.providerId}/${item.id}',
     ]);
+    var bIdx = 0;
+    final seedOf = [
+      for (final e in entries)
+        (e is _MixEntry || e is _PlaylistEntry) ? seeds[bIdx++] : null,
+    ];
+
     return LayoutBuilder(
       builder: (context, constraints) {
+        final inset = widget.inset;
         final content = constraints.maxWidth - 2 * inset;
         final width = isDesktopPlatform
-            ? ((content + _gap) / 4.6 - _gap).clamp(180.0, 320.0)
-            : math.min(content - 44, 280.0);
+            ? ((content + _HomeTopPicksShelf._gap) / 4.6 - _HomeTopPicksShelf._gap).clamp(180.0, 320.0)
+            : math.min(constraints.maxWidth * 0.61, 280.0);
         return SizedBox(
           height: width / MornyeMixBanner.aspectRatio,
           child: DesktopScrollArrows(
@@ -1689,42 +1793,61 @@ class _HomeTopPicksShelf extends StatelessWidget {
               controller: controller,
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: inset),
-              itemCount: mixes.length + playlists.length,
-              separatorBuilder: (_, _) => const SizedBox(width: _gap),
+              itemCount: entries.length,
+              separatorBuilder: (_, _) => const SizedBox(width: _HomeTopPicksShelf._gap),
               itemBuilder: (context, index) {
-                if (index >= mixes.length) {
-                  final item = playlists[index - mixes.length];
-                  return _card(
-                    seed: seeds[index],
-                    title: item.name,
-                    eyebrow: l10n.collectionPlaylist,
-                    subtitle: item.artists.isNotEmpty
-                        ? item.artists
-                        : item.description ?? '',
-                    width: width,
-                    onTap: () => pushPage<void>(
-                      context,
-                      (_) => ExtensionPlaylistScreen(
-                        extensionId: item.providerId ?? '',
-                        playlistId: item.id,
-                        playlistName: item.name,
-                        coverUrl: item.coverUrl,
+                final entry = entries[index];
+                switch (entry) {
+                  case _MixEntry(:final view):
+                    final title = libraryMixTitle(l10n, view.mix);
+                    final sub = libraryMixSubtitle(l10n, view.mix);
+                    return _wrapCard(
+                      label: sub.isEmpty ? title : '$title, $sub',
+                      onTap: () => pushPage<void>(context, (_) => LibraryMixScreen(view: view)),
+                      child: MornyeMixBanner(
+                        seed: seedOf[index]!,
+                        title: title,
+                        eyebrow: l10n.homeMadeForYou,
+                        subtitle: sub,
+                        width: width,
+                        drift: _drift,
                       ),
-                    ),
-                  );
+                    );
+                  case _AlbumEntry(:final album):
+                    return _wrapCard(
+                      label: album.name,
+                      onTap: () => _openLibAlbum(context, album),
+                      child: MornyeAlbumPick(
+                        artUri: album.cover,
+                        title: album.name,
+                        eyebrow: fromLibLabel,
+                        subtitle: album.artist,
+                        width: width,
+                      ),
+                    );
+                  case _PlaylistEntry(:final item):
+                    final sub = item.artists.isNotEmpty ? item.artists : item.description ?? '';
+                    return _wrapCard(
+                      label: sub.isEmpty ? item.name : '${item.name}, $sub',
+                      onTap: () => pushPage<void>(
+                        context,
+                        (_) => ExtensionPlaylistScreen(
+                          extensionId: item.providerId ?? '',
+                          playlistId: item.id,
+                          playlistName: item.name,
+                          coverUrl: item.coverUrl,
+                        ),
+                      ),
+                      child: MornyeMixBanner(
+                        seed: seedOf[index]!,
+                        title: item.name,
+                        eyebrow: l10n.collectionPlaylist,
+                        subtitle: sub,
+                        width: width,
+                        drift: _drift,
+                      ),
+                    );
                 }
-                final view = mixes[index];
-                return _card(
-                  seed: seeds[index],
-                  title: libraryMixTitle(l10n, view.mix),
-                  eyebrow: l10n.homeMadeForYou,
-                  subtitle: libraryMixSubtitle(l10n, view.mix),
-                  width: width,
-                  onTap: () => pushPage<void>(
-                    context,
-                    (_) => LibraryMixScreen(view: view),
-                  ),
-                );
               },
             ),
           ),
@@ -1734,19 +1857,15 @@ class _HomeTopPicksShelf extends StatelessWidget {
   }
 }
 
-/// Mornye's first section: the day's mixes, then random extension playlists.
 class _HomeTopPicksSection extends ConsumerWidget {
   const _HomeTopPicksSection({required this.inset});
 
   final double inset;
 
   static bool hasPicks(WidgetRef ref) =>
-      ref.watch(
-        libraryMixesProvider.select((s) => s.value?.isNotEmpty ?? false),
-      ) ||
-      ref.watch(
-        homeTopPicksProvider.select((s) => s.value?.isNotEmpty ?? false),
-      );
+      ref.watch(libraryMixesProvider.select((s) => s.value?.isNotEmpty ?? false)) ||
+      ref.watch(homeTopPicksProvider.select((s) => s.value?.isNotEmpty ?? false)) ||
+      ref.watch(_homeDailyLibraryAlbumsProvider.select((s) => s.value?.isNotEmpty ?? false));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => _HomeSection(
@@ -1755,8 +1874,8 @@ class _HomeTopPicksSection extends ConsumerWidget {
     shelf: true,
     child: _HomeTopPicksShelf(
       mixes: ref.watch(libraryMixesProvider.select((s) => s.value)) ?? const [],
-      playlists:
-          ref.watch(homeTopPicksProvider.select((s) => s.value)) ?? const [],
+      playlists: ref.watch(homeTopPicksProvider.select((s) => s.value)) ?? const [],
+      albums: ref.watch(_homeDailyLibraryAlbumsProvider.select((s) => s.value)) ?? const [],
       inset: inset + 8,
     ),
   );
