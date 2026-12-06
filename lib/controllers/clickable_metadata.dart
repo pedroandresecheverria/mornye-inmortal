@@ -6,7 +6,11 @@ import 'package:mornye/models/track.dart';
 import 'package:mornye/services/platform_bridge.dart';
 import 'package:mornye/providers/extension_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:mornye/providers/library_artist_songs_provider.dart';
 import 'package:mornye/screens/artist_screen.dart';
+import 'package:mornye/screens/library_artist_screen.dart';
+import 'package:mornye/services/connectivity_monitor.dart';
 import 'package:mornye/services/artist_snapshot_store.dart';
 import 'package:mornye/screens/album_screen.dart';
 import 'package:mornye/screens/extension_collection_screens.dart'
@@ -173,7 +177,17 @@ Future<void> navigateToArtist(
   String? coverUrl,
   String? extensionId,
 }) async {
-  if (artistName.isEmpty) return;
+  if (artistName.trim().isEmpty) return;
+  final offline = await _deviceOffline();
+  if (!context.mounted) return;
+  final hasProviders = _metadataSearchProviderCandidates(
+    context,
+    sourceProviderId: extensionId,
+  ).isNotEmpty;
+  if (offline || !hasProviders) {
+    await _openSavedArtistOrReport(context, artistName);
+    return;
+  }
 
   final normalizedArtistId = _normalizeArtistId(artistId);
 
@@ -246,10 +260,51 @@ Future<void> navigateToArtist(
 }
 
 /// Offline, a lookup finds nothing: the page saved earlier still opens.
+Future<bool> _deviceOffline() async {
+  try {
+    final results = await ConnectivityMonitor.instance.check();
+    return results.isNotEmpty &&
+        results.every((r) => r == ConnectivityResult.none);
+  } on Object {
+    return false;
+  }
+}
+
+Future<String?> _findLibraryArtist(
+  ProviderContainer container,
+  String credit,
+) async {
+  final names = <String>{credit.trim(), ...splitArtistNames(credit)}..remove('');
+  for (final name in names) {
+    final sub = container.listen(
+      libraryArtistSongsProvider(name).future,
+      (_, _) {},
+    );
+    try {
+      if ((await sub.read()).isNotEmpty) return name;
+    } on Object {
+      // continue
+    } finally {
+      sub.close();
+    }
+  }
+  return null;
+}
+
 Future<void> _openSavedArtistOrReport(
   BuildContext context,
   String artistName,
 ) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final localArtist = await _findLibraryArtist(container, artistName);
+  if (!context.mounted) return;
+  if (localArtist != null) {
+    pushViaPreferredNavigator(
+      context,
+      (_) => LibraryArtistScreen(artist: localArtist),
+    );
+    return;
+  }
   final saved = await ArtistSnapshotStore.instance.read(artistName);
   if (!context.mounted) return;
   if (saved == null) {

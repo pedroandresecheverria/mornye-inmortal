@@ -1,3 +1,4 @@
+import 'package:mornye/widgets/local_album_related_shelves.dart';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -342,6 +343,12 @@ class _DownloadedAlbumScreenState extends ConsumerState<DownloadedAlbumScreen>
         appBar: _buildAppBar(context, colorScheme, tracks, qualityLabelMode),
         slivers: [
           _buildTrackList(context, colorScheme, order),
+          if (!showsSelectionBar)
+            LocalAlbumRelatedShelves(
+              albumName: widget.albumName,
+              artistName: widget.artistName,
+              genres: [for (final item in tracks) item.genre],
+            ),
           if (!showsSelectionBar)
             CollectionSuggestionsSliver(
               collectionKey:

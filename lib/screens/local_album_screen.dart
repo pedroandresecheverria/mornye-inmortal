@@ -67,6 +67,7 @@ import 'package:mornye/widgets/track_detail_actions.dart';
 import 'package:mornye/widgets/mornye_apple_album_surface.dart';
 import 'package:mornye/widgets/mornye_apple_meta_line.dart';
 import 'package:mornye/widgets/mornye_apple_action_row.dart';
+import 'package:mornye/widgets/local_album_related_shelves.dart';
 
 class LocalAlbumScreen extends ConsumerStatefulWidget {
   final String albumName;
@@ -375,6 +376,12 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
                     .whereType<String>()
                     .firstWhere((x) => x.trim().isNotEmpty, orElse: () => ''),
               ),
+            ),
+          if (!_loadingTracks && !showsSelectionBar && tracks.isNotEmpty)
+            LocalAlbumRelatedShelves(
+              albumName: widget.albumName,
+              artistName: widget.artistName,
+              genres: [for (final item in tracks) item.genre],
             ),
           if (!_loadingTracks && !showsSelectionBar)
             CollectionSuggestionsSliver(
