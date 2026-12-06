@@ -938,7 +938,7 @@ class _LocalAlbumScreenState extends ConsumerState<LocalAlbumScreen>
           : () => _openFile(track),
       onOpenDetails: () => _openMetadata(track),
       onReEnrich: () => _reEnrichSelected([track]),
-      onConvert: () => showBatchConvertSheet(context, ref, singleItem),
+      onConvert: () => showBatchConvertSheet(context, ref, singleItem, onExitSelectionMode: () {}),
       onDelete: () => _deleteSelected([track]),
     );
     final playAction = ContextMenuAction(

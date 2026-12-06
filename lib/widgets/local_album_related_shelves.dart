@@ -8,7 +8,6 @@ import 'package:mornye/providers/local_library_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
 import 'package:mornye/screens/downloaded_album_screen.dart';
 import 'package:mornye/screens/library_artist_screen.dart';
-import 'package:mornye/providers/library_genres_provider.dart';
 import 'package:mornye/screens/local_album_screen.dart';
 import 'package:mornye/services/library_database.dart';
 import 'package:mornye/services/sqlite_helpers.dart' show normalizeLookupText;
@@ -58,11 +57,14 @@ final _localAlbumRelatedProvider = FutureProvider.autoDispose
       for (final g in splitGenreTag(req.genre, separator: sep)) normalizeLookupText(g),
     }..remove('');
     if (wanted.isNotEmpty) {
-      final genreEntries = await ref.watch(libraryGenresProvider.future);
-      final rawTags = <String>{
-        for (final g in genreEntries)
-          if (wanted.contains(normalizeLookupText(g.name))) ...g.rawTags,
-      };
+      final allGenreRows = await LibraryDatabase.instance.getGenreSpellings(includeLocal: includeLocal);
+      final rawTags = <String>{};
+      for (final r in allGenreRows) {
+        final raw = (r['genre'] as String?)?.trim() ?? '';
+        if (raw.isEmpty) continue;
+        final parts = splitGenreTag(raw, separator: sep).map(normalizeLookupText);
+        if (parts.any(wanted.contains)) rawTags.add(raw.toLowerCase());
+      }
       if (rawTags.isNotEmpty) {
         final res = await LibraryDatabase.instance.getQueueAlbumPageResult(
           QueueLibraryDbQuery(
