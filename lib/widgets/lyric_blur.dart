@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import '../utils/raster_snapshots.dart';
 
 /// Defocus blur for one lyric line.
 ///
@@ -196,6 +197,7 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
   void attach(PipelineOwner owner) {
     super.attach(owner);
     WidgetsBinding.instance.addObserver(this);
+    RasterSnapshots.readiness.addListener(_snapshotsChanged);
     markNeedsPaint();
   }
 
@@ -209,6 +211,7 @@ class RenderLyricBlurSnapshot extends RenderProxyBox
   @override
   void detach() {
     WidgetsBinding.instance.removeObserver(this);
+    RasterSnapshots.readiness.removeListener(_snapshotsChanged);
     _unchanged = false;
     _live.layer = null;
     _disposeSnapshot();
