@@ -376,24 +376,98 @@ class _LandscapeLyricsViewport extends ConsumerWidget {
 /// A lyrics fade that paints its child directly while [opaque] says the
 /// whole gradient is opaque, which [BlendMode.dstIn] leaves unchanged. It
 /// stays in the tree in both states, so the lyric list never remounts.
-class MornyeLyricsFadeMask extends ShaderMask {
+class MornyeLyricsFadeMask extends SingleChildRenderObjectWidget {
   const MornyeLyricsFadeMask({
     super.key,
     required this.opaque,
-    required super.shaderCallback,
+    required this.shaderCallback,
     super.child,
-  }) : super(blendMode: BlendMode.dstIn);
+  });
 
   final bool opaque;
+  final ShaderCallback shaderCallback;
 
   @override
-  RenderShaderMask createRenderObject(BuildContext context) =>
+  RenderObject createRenderObject(BuildContext context) =>
       _RenderLyricsFadeMask(opaque: opaque, shaderCallback: shaderCallback);
 
   @override
-  void updateRenderObject(BuildContext context, RenderShaderMask renderObject) {
-    super.updateRenderObject(context, renderObject);
-    (renderObject as _RenderLyricsFadeMask).opaque = opaque;
+  void updateRenderObject(BuildContext context, covariant _RenderLyricsFadeMask renderObject) {
+    renderObject
+      ..opaque = opaque
+      ..shaderCallback = shaderCallback;
+  }
+}
+
+class _RenderLyricsFadeMask extends RenderProxyBox {
+  _RenderLyricsFadeMask({
+    required bool opaque,
+    required ShaderCallback shaderCallback,
+  })  : _opaque = opaque,
+        _shaderCallback = shaderCallback;
+
+  bool _opaque;
+  set opaque(bool value) {
+    if (_opaque == value) return;
+    _opaque = value;
+    markNeedsPaint();
+  }
+
+  ShaderCallback _shaderCallback;
+  set shaderCallback(ShaderCallback value) {
+    if (_shaderCallback == value) return;
+    _shaderCallback = value;
+    markNeedsPaint();
+  }
+
+  void _paintMaskedPass(
+    PaintingContext context,
+    Offset offset,
+    Rect bounds,
+    Shader shader,
+    Paint outerPaint,
+  ) {
+    final canvas = context.canvas;
+    canvas.saveLayer(bounds, outerPaint);
+    super.paint(context, offset);
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = shader,
+    );
+    canvas.restore();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    if (_opaque) {
+      super.paint(context, offset);
+      return;
+    }
+
+    final bounds = offset & size;
+    if (bounds.isEmpty) return;
+    final shader = _shaderCallback(Offset.zero & size);
+
+    // 1. Pase exterior BlendMode.overlay con fuerza 1.00 (amplifica el 0x16FFFFFF a 1.00 real como en el simulador)
+    final overlayPaint = Paint()
+      ..blendMode = BlendMode.overlay
+      ..colorFilter = const ColorFilter.matrix(<double>[
+        1, 0, 0, 0, 0,
+        0, 1, 0, 0, 0,
+        0, 0, 1, 0, 0,
+        0, 0, 0, 11.5, 0,
+      ]);
+    _paintMaskedPass(context, offset, bounds, shader, overlayPaint);
+
+    // 2. Pase exterior BlendMode.srcOver con velo shadeAlpha = 0.45 (para legibilidad en fondos negros)
+    final shadePaint = Paint()
+      ..blendMode = BlendMode.srcOver
+      ..color = const Color.fromRGBO(255, 255, 255, 0.45);
+    _paintMaskedPass(context, offset, bounds, shader, shadePaint);
   }
 }
 
