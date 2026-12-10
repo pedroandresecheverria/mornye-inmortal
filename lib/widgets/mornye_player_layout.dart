@@ -290,7 +290,7 @@ class MornyePlayerLayout extends ConsumerWidget {
                                       child: expanded
                                           ? PlayerTransitionArtwork(
                                               artworkKey: artworkKeys.expanded,
-                                              child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: fullBleed && compact ? () => onPageChanged(0) : null, child: ClipRRect(borderRadius: BorderRadius.circular(fullBleed ? 12.0 * progress : 12.0), child: MornyeMorphScope(progress: fullBleed ? progress : 0.0, child: motionArtwork))),
+                                              child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: fullBleed && compact ? () => onPageChanged(0) : null, child: PhysicalModel(color: Colors.transparent, shadowColor: const Color(0xCC000000), elevation: fullBleed ? 10.0 * progress : 10.0, borderRadius: BorderRadius.circular(fullBleed ? 12.0 * progress : 12.0), clipBehavior: Clip.antiAlias, child: MornyeMorphScope(progress: fullBleed ? progress : 0.0, child: motionArtwork))),
                                             )
                                           : Semantics(
                                               button: true,
