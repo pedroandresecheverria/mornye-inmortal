@@ -301,7 +301,7 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
     if (fa <= 0.005) return const SizedBox(width: 48, height: 48);
     final lblStyle = TextStyle(
       fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: -0.15, height: 1.05,
-      foreground: Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, 0.57 * fa),
+      foreground: Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, 0.38 * fa),
     );
     return Tooltip(
       message: context.l10n.nowPlayingAudioOutput,
@@ -346,7 +346,7 @@ class _AppleAudioRoutePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 24.0;
-    final fg = Color.fromRGBO(255, 255, 255, 0.596 * fadeAlpha.clamp(0.0, 1.0));
+    final fg = Color.fromRGBO(255, 255, 255, 0.40 * fadeAlpha.clamp(0.0, 1.0));
     if (kind == _AppleRouteKind.airplay) {
       final arcP = Paint()..isAntiAlias = true..style = PaintingStyle.stroke..strokeWidth = 1.85 * s..strokeCap = StrokeCap.round..blendMode = BlendMode.plus..color = fg;
       for (final r in const [3.1, 6.0, 8.9]) {
