@@ -416,7 +416,7 @@ class _WordHighlightedLyricLineState
     final isBg = widget.line.isBackground;
     final highlightedColor = mornye ? (isBg ? const Color(0x5CFFFFFF) : Colors.white) : widget.colorScheme.onSurface;
     final pendingColor = mornye
-        ? (isBg ? const Color(0x14FFFFFF) : const Color(0x1CFFFFFF))
+        ? (isBg ? const Color(0x10FFFFFF) : const Color(0x16FFFFFF))
         : widget.colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
     return _SweepingTimedLyricText(
       segments: [for (final word in words) word.text],
@@ -669,7 +669,7 @@ class _SweepingTimedLyricTextState extends State<_SweepingTimedLyricText> {
               repaint: widget.repaint,
               pendingPainter: pendingPainter,
               highlightedPainter: highlightedPainter,
-              highlightLift: widget.liftEnabled ? (widget.pendingColor == const Color(0x14FFFFFF) ? 0.8 : 1.35) : 0.0,
+              highlightLift: widget.liftEnabled ? (widget.pendingColor == const Color(0x10FFFFFF) ? 0.8 : 1.35) : 0.0,
               glowSigma: widget.glowEnabled ? textScaler.scale(widget.style.fontSize ?? 24) * 0.24 : 0.0,
             ),
           ),
@@ -705,144 +705,193 @@ class _TimedLyricSweepPainter extends CustomPainter {
     required this.glowSigma,
   }) : super(repaint: repaint);
 
-  void _paintLiftedText(Canvas canvas, TextPainter painter, Path clip, double lift) {
-    canvas.save();
-    if (lift != 0.0) canvas.translate(0.0, -lift);
-    canvas.clipPath(clip, doAntiAlias: false);
-    painter.paint(canvas, Offset.zero);
-    canvas.restore();
-  }
-
-  double _empWave(double x) {
-    final t = x.clamp(0.0, 1.0);
-    if (t <= 0.0 || t >= 1.0) return 0.0;
-    return t < 0.45 ? (1.0 - math.pow(1.0 - (t / 0.45), 2.2)).toDouble() : math.pow(1.0 - ((t - 0.45) / 0.55), 1.85).toDouble();
-  }
-
-  void _paintTransformedSlice(Canvas canvas, TextPainter painter, Rect clipRect, double lift, double scale) {
-    canvas.save();
-    if (lift != 0.0) canvas.translate(0.0, -lift);
-    if (scale > 1.001) {
-      canvas.translate(clipRect.center.dx, clipRect.center.dy);
-      canvas.scale(scale, scale);
-      canvas.translate(-clipRect.center.dx, -clipRect.center.dy);
-    }
-    canvas.clipRect(scale > 1.001 ? clipRect.inflate(3.0) : clipRect);
-    painter.paint(canvas, Offset.zero);
-    canvas.restore();
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final pendingPaths = <double, Path>{};
     final completedPaths = <double, Path>{};
-    final xyloPending = <(Rect, double, double)>[];
-    final xyloCompleted = <(Rect, double, double)>[];
-    final partialBoxes = <(Rect, double, double, double, double, bool)>[];
-    final glows = <(Path, double, double, double)>[];
+    final partialBoxes = <(Rect, double, double, double, bool)>[];
+    final glows = <(Path, double, double)>[];
     final position = currentPosition();
-    final fontSize = highlightedPainter.text?.style?.fontSize ?? 34.0;
-    final pendingColor = pendingPainter.text?.style?.color;
-    final isMornyeSweep = pendingColor == const Color(0x1CFFFFFF) || pendingColor == const Color(0x14FFFFFF);
-    final isBgSweep = pendingColor == const Color(0x14FFFFFF);
     for (var index = 0; index < segmentBoxes.length; index++) {
       final timed = index < starts.length && index < ends.length;
-      final value = timed ? syncedLyricSegmentProgress(position: position, start: starts[index], end: ends[index]) : 0.0;
+      final value = timed
+          ? syncedLyricSegmentProgress(
+              position: position,
+              start: starts[index],
+              end: ends[index],
+            )
+          : 0.0;
       final boxes = segmentBoxes[index];
-      final directions = index < segmentDirections.length ? segmentDirections[index] : const <TextDirection>[];
+      final directions = index < segmentDirections.length
+          ? segmentDirections[index]
+          : const <TextDirection>[];
       final width = boxes.fold<double>(0, (sum, box) => sum + box.width);
-      final baseLift = highlightLift > 0 && timed ? highlightLift * syncedLyricSegmentLift(position: position, start: starts[index], end: ends[index]) : 0.0;
+      final lift = highlightLift > 0 && timed
+          ? highlightLift *
+                syncedLyricSegmentLift(
+                  position: position,
+                  start: starts[index],
+                  end: ends[index],
+                )
+          : 0.0;
       final wordMs = timed ? (ends[index] - starts[index]).inMilliseconds : 0;
-      final isHeldShortWord = wordMs >= 620 && width > 4.0 && width < (isBgSweep ? 105.0 : 148.0);
-      final isGlowWord = wordMs >= 200 && width > 4.0 && width < (isBgSweep ? 115.0 : 165.0);
-      final rawProg = (!timed || wordMs <= 0) ? 0.0 : ((position - starts[index]).inMicroseconds / (ends[index] - starts[index]).inMicroseconds).clamp(0.0, 1.0);
-      final holdBoost = !isGlowWord ? 0.0 : (((wordMs - 200) / 520.0).clamp(0.32, 1.15) * (isBgSweep ? 0.55 : 1.05));
-      final glow = glowSigma > 0 && isGlowWord && rawProg > 0.0 && rawProg < 1.0 ? (syncedLyricSegmentGlow(position: position, start: starts[index], end: ends[index]) * holdBoost) : 0.0;
+      final holdBoost = ((wordMs - 100) / 620.0).clamp(0.25, 1.35);
+      final glow = glowSigma > 0 && timed && value > 0
+          ? (syncedLyricSegmentGlow(position: position, start: starts[index], end: ends[index]) * holdBoost)
+          : 0.0;
       final glowPath = glow > 0.01 ? Path() : null;
-      double maxXyloScale = 1.0;
       var consumed = 0.0;
       for (var boxIndex = 0; boxIndex < boxes.length; boxIndex++) {
         final box = boxes[boxIndex];
         if (box.width <= 0) continue;
-        final rtl = boxIndex < directions.length && directions[boxIndex] == TextDirection.rtl;
-        final feather = ((highlightLift > 0 ? width : box.width) * 0.30).clamp(4.0, 16.0);
-        if (isHeldShortWord && rawProg > 0.0 && rawProg < 1.0) {
-          final charCount = (box.width / (fontSize * 0.50)).round().clamp(2, 7);
-          final sliceW = box.width / charCount;
-          final amount = ((wordMs / 1600.0).clamp(0.45, 1.1)) * (isBgSweep ? 0.65 : 1.0);
-          for (var ci = 0; ci < charCount; ci++) {
-            final idxChar = rtl ? (charCount - 1 - ci) : ci;
-            final slLeft = box.left + ci * sliceW;
-            final slRect = Rect.fromLTRB(slLeft, box.top - 1.5, slLeft + sliceW, box.bottom + 1.5);
-            final charDelay = (idxChar / charCount) * 0.38;
-            final charX = ((rawProg - charDelay) / (1.0 - charDelay).clamp(0.35, 1.0)).clamp(0.0, 1.0);
-            final wave = _empWave(charX);
-            final cLift = baseLift + wave * (isBgSweep ? 1.6 : 3.1) * amount;
-            final cScale = 1.0 + wave * (isBgSweep ? 0.05 : 0.085) * amount;
-            if (cScale > maxXyloScale) maxXyloScale = cScale;
-            xyloPending.add((slRect, cLift, cScale));
-            final sRev = width * value - (consumed + idxChar * sliceW);
-            if (glowPath != null && sRev > 0) {
-              final cr = sRev.clamp(0.0, sliceW);
-              glowPath.addRect(rtl ? Rect.fromLTRB(slRect.right - cr, slRect.top, slRect.right, slRect.bottom) : Rect.fromLTRB(slRect.left, slRect.top, slRect.left + cr, slRect.bottom));
-            }
-            if (value > 0 && sRev >= sliceW) xyloCompleted.add((slRect, cLift, cScale));
-            else if (value > 0 && sRev > -feather) partialBoxes.add((slRect, sRev / sliceW, cLift, cScale, feather.clamp(3.0, sliceW * 0.9), rtl));
-          }
-          consumed += box.width;
-          continue;
+        final rtl =
+            boxIndex < directions.length &&
+            directions[boxIndex] == TextDirection.rtl;
+        if (highlightLift > 0) {
+          pendingPaths.putIfAbsent(lift, Path.new).addRect(box);
         }
-        if (highlightLift > 0) pendingPaths.putIfAbsent(baseLift, Path.new).addRect(box);
+        // Keep the color sweep continuous across wrapping and font fallback,
+        // independently of the movement shared by the whole word.
         final revealWidth = width * value - consumed;
+        // A wide, soft leading edge reads as a smooth flow, not a wipe.
+        final feather = ((highlightLift > 0 ? width : box.width) * 0.3).clamp(
+          4.0,
+          16.0,
+        );
+        // Only the sung part glows, so unsung letters never light up early.
         if (glowPath != null && revealWidth > 0) {
-          final cr = revealWidth.clamp(0.0, box.width);
-          glowPath.addRect(rtl ? Rect.fromLTRB(box.right - cr, box.top, box.right, box.bottom) : Rect.fromLTRB(box.left, box.top, box.left + cr, box.bottom));
+          final clampedReveal = revealWidth.clamp(0.0, box.width);
+          glowPath.addRect(
+            rtl
+                ? Rect.fromLTRB(
+                    box.right - clampedReveal,
+                    box.top,
+                    box.right,
+                    box.bottom,
+                  )
+                : Rect.fromLTRB(
+                    box.left,
+                    box.top,
+                    box.left + clampedReveal,
+                    box.bottom,
+                  ),
+          );
         }
-        if (value > 0 && revealWidth >= box.width) completedPaths.putIfAbsent(baseLift, Path.new).addRect(box);
-        else if (value > 0 && revealWidth > -feather) partialBoxes.add((box, revealWidth / box.width, baseLift, 1.0, feather, rtl));
+        if (value > 0 && revealWidth >= box.width) {
+          completedPaths.putIfAbsent(lift, Path.new).addRect(box);
+        } else if (value > 0 && revealWidth > -feather) {
+          partialBoxes.add((box, revealWidth / box.width, lift, feather, rtl));
+        }
         consumed += box.width;
       }
-      if (glowPath != null) glows.add((glowPath, baseLift, maxXyloScale, glow));
+      if (glowPath != null) glows.add((glowPath, lift, glow));
     }
+
+    // Move both colors together, so a raised highlight never leaves a dim
+    // duplicate behind. Most words share the resting or completed position.
+    final isMornyeSweep = pendingPainter.text?.style?.color == const Color(0x16FFFFFF) || pendingPainter.text?.style?.color == const Color(0x10FFFFFF);
     if (highlightLift > 0) {
-      if (isMornyeSweep) canvas.saveLayer((Offset.zero & size).inflate(4), Paint()..blendMode = BlendMode.plus);
-      for (final e in pendingPaths.entries) _paintLiftedText(canvas, pendingPainter, e.value, e.key);
-      for (final (r, l, sc) in xyloPending) _paintTransformedSlice(canvas, pendingPainter, r, l, sc);
-      if (isMornyeSweep) canvas.restore();
+      if (isMornyeSweep) {
+        canvas.saveLayer(
+          (Offset.zero & size).inflate(4),
+          Paint()..blendMode = BlendMode.plus,
+        );
+        for (final entry in pendingPaths.entries) {
+          _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        }
+        canvas.restore();
+      } else {
+        for (final entry in pendingPaths.entries) {
+          _paintLiftedText(canvas, pendingPainter, entry.value, entry.key);
+        }
+      }
     } else {
-      if (isMornyeSweep) canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
-      pendingPainter.paint(canvas, Offset.zero);
-      if (isMornyeSweep) canvas.restore();
+      if (pendingPainter.text?.style?.color == const Color(0x16FFFFFF)) {
+        canvas.saveLayer(Offset.zero & size, Paint()..blendMode = BlendMode.plus);
+        pendingPainter.paint(canvas, Offset.zero);
+        canvas.restore();
+      } else {
+        pendingPainter.paint(canvas, Offset.zero);
+      }
     }
-    for (final e in completedPaths.entries) _paintLiftedText(canvas, highlightedPainter, e.value, e.key);
-    for (final (r, l, sc) in xyloCompleted) _paintTransformedSlice(canvas, highlightedPainter, r, l, sc);
-    for (final (box, val, lift, sc, feather, rtl) in partialBoxes) {
-      final bnd = rtl ? box.right - box.width * val : box.left + box.width * val;
-      final revR = rtl ? Rect.fromLTRB((bnd - feather).clamp(box.left, box.right), box.top, box.right, box.bottom) : Rect.fromLTRB(box.left, box.top, (bnd + feather).clamp(box.left, box.right), box.bottom);
-      final shR = rtl ? Rect.fromLTRB(bnd - feather, box.top, bnd, box.bottom) : Rect.fromLTRB(bnd, box.top, bnd + feather, box.bottom);
-      canvas.save();
-      if (lift != 0.0) canvas.translate(0, -lift);
-      if (sc > 1.001) { canvas.translate(box.center.dx, box.center.dy); canvas.scale(sc, sc); canvas.translate(-box.center.dx, -box.center.dy); }
-      final clipR = sc > 1.001 ? revR.inflate(3.0) : revR;
-      canvas.clipRect(clipR);
-      canvas.saveLayer(clipR, Paint());
-      highlightedPainter.paint(canvas, Offset.zero);
-      canvas.drawRect(clipR, Paint()..blendMode = BlendMode.dstIn..shader = LinearGradient(colors: rtl ? const [Colors.transparent, Colors.white] : const [Colors.white, Colors.transparent]).createShader(shR));
-      canvas.restore(); canvas.restore();
-    }
-    for (final (clip, lift, sc, glow) in glows) {
-      final dynSigma = glowSigma * (0.75 + 0.55 * glow.clamp(0.0, 1.25));
-      final rawB = clip.getBounds();
-      final bnds = rawB.inflate(dynSigma * 3.2 + 6.0);
+
+    // A blurred copy of the sung letters behind them. Usually at most one
+    // held word glows, so the extra layer stays cheap.
+    for (final (clip, lift, glow) in glows) {
+      final dynSigma = glowSigma * (0.85 + 0.75 * glow.clamp(0.0, 1.35));
+      final bounds = clip.getBounds().inflate(dynSigma * 3.2);
       canvas.save();
       canvas.translate(0, -lift);
-      if (sc > 1.001) { canvas.translate(rawB.center.dx, rawB.center.dy); canvas.scale(sc, sc); canvas.translate(-rawB.center.dx, -rawB.center.dy); }
-      canvas.saveLayer(bnds, Paint()..color = Color.fromRGBO(255, 255, 255, (0.42 * glow).clamp(0.0, 0.78))..imageFilter = ImageFilter.blur(sigmaX: dynSigma, sigmaY: dynSigma));
-      canvas.saveLayer(bnds, Paint());
+      canvas.saveLayer(
+        bounds,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, (0.76 * glow).clamp(0.0, 0.92))
+          ..imageFilter = ImageFilter.blur(
+            sigmaX: dynSigma,
+            sigmaY: dynSigma,
+          ),
+      );
       canvas.clipPath(clip, doAntiAlias: true);
       highlightedPainter.paint(canvas, Offset.zero);
-      canvas.restore(); canvas.restore(); canvas.restore();
+      canvas.restore();
+      canvas.restore();
     }
+    for (final entry in completedPaths.entries) {
+      _paintLiftedText(canvas, highlightedPainter, entry.value, entry.key);
+    }
+
+    for (final (box, value, lift, feather, rtl) in partialBoxes) {
+      // Feather the leading edge so the highlight flows through each letter
+      // while the word rises as a single unit.
+      final boundary = rtl
+          ? box.right - box.width * value
+          : box.left + box.width * value;
+      final revealRect = rtl
+          ? Rect.fromLTRB(
+              (boundary - feather).clamp(box.left, box.right),
+              box.top,
+              box.right,
+              box.bottom,
+            )
+          : Rect.fromLTRB(
+              box.left,
+              box.top,
+              (boundary + feather).clamp(box.left, box.right),
+              box.bottom,
+            );
+      final shaderRect = rtl
+          ? Rect.fromLTRB(boundary - feather, box.top, boundary, box.bottom)
+          : Rect.fromLTRB(boundary, box.top, boundary + feather, box.bottom);
+      canvas.save();
+      canvas.translate(0, -lift);
+      canvas.clipRect(revealRect);
+      canvas.saveLayer(revealRect, Paint()..blendMode = (pendingPainter.text?.style?.color == const Color(0x10FFFFFF)) ? BlendMode.plus : BlendMode.srcOver);
+      highlightedPainter.paint(canvas, Offset.zero);
+      final mask = Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = LinearGradient(
+          colors: rtl
+              ? const [Colors.transparent, Colors.white]
+              : const [Colors.white, Colors.transparent],
+        ).createShader(shaderRect);
+      canvas.drawRect(revealRect, mask);
+      canvas.restore();
+      canvas.restore();
+    }
+  }
+
+  void _paintLiftedText(
+    Canvas canvas,
+    TextPainter painter,
+    Path clip,
+    double lift,
+  ) {
+    canvas.save();
+    canvas.translate(0, -lift);
+    canvas.clipPath(clip, doAntiAlias: true);
+    painter.paint(canvas, Offset.zero);
+    canvas.restore();
   }
 
   @override

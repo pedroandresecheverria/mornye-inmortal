@@ -301,7 +301,7 @@ class _AudioOutputButtonState extends State<AudioOutputButton> {
     if (fa <= 0.005) return const SizedBox(width: 48, height: 48);
     final lblStyle = TextStyle(
       fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: -0.15, height: 1.05,
-      foreground: Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, 0.38 * fa),
+      foreground: Paint()..blendMode = BlendMode.plus..color = Color.fromRGBO(255, 255, 255, 0.46 * fa),
     );
     return Tooltip(
       message: context.l10n.nowPlayingAudioOutput,
@@ -346,7 +346,7 @@ class _AppleAudioRoutePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 24.0;
-    final fg = Color.fromRGBO(255, 255, 255, 0.40 * fadeAlpha.clamp(0.0, 1.0));
+    final fg = Color.fromRGBO(255, 255, 255, 0.48 * fadeAlpha.clamp(0.0, 1.0));
     if (kind == _AppleRouteKind.airplay) {
       final arcP = Paint()..isAntiAlias = true..style = PaintingStyle.stroke..strokeWidth = 1.85 * s..strokeCap = StrokeCap.round..blendMode = BlendMode.plus..color = fg;
       for (final r in const [3.1, 6.0, 8.9]) {
@@ -715,7 +715,7 @@ class _AccordRoundTogglePainter extends CustomPainter {
     const gSize = 26.8;
     const s = gSize / 24.0;
     final ox = (size.width - gSize) / 2, oy = (size.height - gSize) / 2;
-    final fa = fadeAlpha.clamp(0.0, 1.0); if (fa <= 0.005) return; final fg = Color.fromRGBO(255, 255, 255, (enabled ? 0x96 / 255.0 : 0x36 / 255.0) * fa);
+    final fa = fadeAlpha.clamp(0.0, 1.0); if (fa <= 0.005) return; final fg = Color.fromRGBO(255, 255, 255, (enabled ? 0x7A / 255.0 : 0x36 / 255.0) * fa);
     if (!active) {
       if (isLyrics) {
         canvas.drawPath(
