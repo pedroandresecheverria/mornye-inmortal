@@ -241,7 +241,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   late final AnimationController _rowReveal =
       AnimationController(
           vsync: this,
-          duration: const Duration(milliseconds: 420),
+          duration: const Duration(milliseconds: 360),
         )
         ..addListener(_revealTick)
         ..addStatusListener(_revealStatusChanged);
@@ -326,14 +326,8 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
             !_lines[index - 1].isBackground &&
             (_active == index - 1 || _activeLines.contains(index - 1));
         if (attachedToActiveLead) {
-          if (immediate || _readyBgIndices.contains(index)) return 1.0;
-          final tok = ++_bgDelayToken;
-          Future<void>.delayed(const Duration(milliseconds: 140), () {
-            if (!mounted || _bgDelayToken != tok) return;
-            _readyBgIndices.add(index);
-            _updateRowVisibility(sameFocus: true);
-          });
-          return 0.0;
+          _readyBgIndices.add(index);
+          return 1.0;
         }
         _readyBgIndices.remove(index);
         return 0.0;
@@ -1637,7 +1631,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
         _displayLayout.leadForLine[order[row + 1]] ==
             _displayLayout.leadForLine[index];
     return EdgeInsets.only(
-      top: _lines[index].isBackground ? 6 : context.tokens.lyricsLinePaddingV,
+      top: _lines[index].isBackground ? 2 : context.tokens.lyricsLinePaddingV,
       bottom: hasBackingBelow ? 0 : context.tokens.lyricsLinePaddingV,
     );
   }
