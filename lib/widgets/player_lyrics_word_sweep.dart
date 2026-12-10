@@ -754,9 +754,9 @@ class _TimedLyricSweepPainter extends CustomPainter {
       final baseLift = highlightLift > 0 && timed ? highlightLift * syncedLyricSegmentLift(position: position, start: starts[index], end: ends[index]) : 0.0;
       final wordMs = timed ? (ends[index] - starts[index]).inMilliseconds : 0;
       final isHeldShortWord = wordMs >= 620 && width > 4.0 && width < (isBgSweep ? 105.0 : 148.0);
-      final isGlowWord = wordMs >= 460 && width > 4.0 && width < (isBgSweep ? 115.0 : 165.0);
+      final isGlowWord = wordMs >= 300 && width > 4.0 && width < (isBgSweep ? 115.0 : 165.0);
       final rawProg = (!timed || wordMs <= 0) ? 0.0 : ((position - starts[index]).inMicroseconds / (ends[index] - starts[index]).inMicroseconds).clamp(0.0, 1.0);
-      final holdBoost = !isGlowWord ? 0.0 : (((wordMs - 460) / 520.0).clamp(0.32, 1.15) * (isBgSweep ? 0.55 : 1.05));
+      final holdBoost = !isGlowWord ? 0.0 : (((wordMs - 300) / 520.0).clamp(0.32, 1.15) * (isBgSweep ? 0.55 : 1.05));
       final glow = glowSigma > 0 && isGlowWord && rawProg > 0.0 && rawProg < 1.0 ? (syncedLyricSegmentGlow(position: position, start: starts[index], end: ends[index]) * holdBoost) : 0.0;
       final glowPath = glow > 0.01 ? Path() : null;
       double maxXyloScale = 1.0;
